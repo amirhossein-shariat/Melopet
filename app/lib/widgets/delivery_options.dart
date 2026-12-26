@@ -54,11 +54,6 @@ class DeliveryOptions extends StatelessWidget {
             style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
           ),
           Text(kCurrency, style: const TextStyle(fontSize: 11)),
-          if (d.isEstimate)
-            Text(
-              'قیمت تقریبی',
-              style: TextStyle(fontSize: 11, color: readable(context, MP.warning), fontWeight: FontWeight.w700),
-            ),
         ],
       );
     }

@@ -242,7 +242,6 @@ void main() {
       expect(find.textContaining('۴ ساعت'), findsWidgets);
       expect(find.byKey(const Key('urgent-fee')), findsOneWidget);
       expect(find.text('۱۵۳٬۰۰۰'), findsOneWidget);
-      expect(find.text('قیمت تقریبی'), findsOneWidget);
       await t.tap(find.byKey(const Key('delivery-urgent')));
       expect(picked, 'urgent');
     });

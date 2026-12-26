@@ -776,22 +776,40 @@ class DemoServer {
     final route = s.join('/');
 
     // ---- SMS-code login (public)
+    // same rules as the server (otp.go); the demo never sends anything and its code is [testCode]
     if (route == 'auth/request-code' && method == 'POST') {
       final m = '${body.json['mobile']}'.trim();
       if (!RegExp(r'^09\d{9}$').hasMatch(m)) throw _Err(400, 'شماره موبایل معتبر نیست.');
-      return _ok({'sent': true, 'test_mode': true, 'ttl': 300});
+      final u = _findBy('users', 'mobile', m);
+      switch (body.json['purpose']) {
+        case 'signup':
+          if (u != null) throw _Err(400, 'این شماره قبلا ثبت‌نام کرده است؛ وارد شوید یا «فراموشی رمز» را بزنید.');
+        case 'reset':
+          if (u == null || u['role'] != 'clinic') throw _Err(400, 'حساب همکاری با این شماره پیدا نشد.');
+        default:
+          throw _Err(400, 'درخواست نامعتبر است.');
+      }
+      return _ok({'sent': true, 'ttl': 300});
     }
     if (route == 'auth/verify' && method == 'POST') {
       final m = '${body.json['mobile']}'.trim();
       if ('${body.json['code']}'.trim() != testCode) throw _Err(400, 'کد وارد شده اشتباه یا منقضی شده است.');
+      if (body.json['purpose'] == 'signup') return _ok({'proof': 'demo-proof-$m'});
       final u = _findBy('users', 'mobile', m);
-      if (u == null) return _ok({'registered': false, 'proof': 'demo-proof-$m'});
-      if (u['role'] == 'admin') throw _Err(403, 'این حساب با شناسه ادمین و رمز عبور وارد می‌شود.');
-      return _ok({
-        'token': _token(u['id']),
-        'record': _public(u),
-        'meta': {'registered': true},
-      });
+      if (u == null || u['role'] != 'clinic') throw _Err(400, 'حساب همکاری با این شماره پیدا نشد.');
+      return _ok({'proof': 'demo-reset-$m-${u['password']}'});
+    }
+    if (route == 'auth/reset-password' && method == 'POST') {
+      final m = '${body.json['mobile']}'.trim();
+      final u = _findBy('users', 'mobile', m);
+      if (u == null || u['role'] != 'clinic' || body.json['proof'] != 'demo-reset-$m-${u['password']}') {
+        throw _Err(400, 'مهلت تغییر رمز تمام شده است؛ دوباره کد بگیرید.');
+      }
+      final pw = '${body.json['password']}';
+      if (pw.length < 8) throw _Err(400, 'رمز باید حداقل ۸ کاراکتر باشد.');
+      if (pw != body.json['passwordConfirm']) throw _Err(400, 'تکرار رمز با رمز یکسان نیست.');
+      u['password'] = pw;
+      return _ok({'token': _token(u['id']), 'record': _public(u)});
     }
 
     if (me == null) throw _Err(401, 'The request requires valid record authorization token.');

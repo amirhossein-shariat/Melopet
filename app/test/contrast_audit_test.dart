@@ -24,6 +24,8 @@ import 'package:melopet/screens/admin/result_entry_screen.dart';
 import 'package:melopet/screens/admin/tests_screen.dart';
 import 'package:melopet/screens/auth/code_screen.dart';
 import 'package:melopet/screens/auth/login_screen.dart';
+import 'package:melopet/screens/auth/new_password_screen.dart';
+import 'package:melopet/screens/auth/phone_step_screen.dart';
 import 'package:melopet/screens/auth/register_screen.dart';
 import 'package:melopet/screens/chat/chat_screen.dart';
 import 'package:melopet/screens/clinic/courier_request_screen.dart';
@@ -202,7 +204,13 @@ void main() {
         // ignore pure icon glyphs
         if (plain.runes.every((r) => r >= 0xE000 && r <= 0xF8FF)) continue;
         final topLeft = ro.localToGlobal(Offset.zero);
-        final rect = (topLeft & ro.size).intersect(Rect.fromLTWH(0, 0, shot.w.toDouble(), shot.h.toDouble()));
+        var rect = (topLeft & ro.size).intersect(Rect.fromLTWH(0, 0, shot.w.toDouble(), shot.h.toDouble()));
+        // text scrolled beyond its list's visible area is not on screen (something else is drawn there)
+        for (RenderObject? a = ro.parent; a != null; a = a.parent) {
+          if (a is RenderAbstractViewport && a is RenderBox) {
+            rect = rect.intersect((a as RenderBox).localToGlobal(Offset.zero) & (a as RenderBox).size);
+          }
+        }
         if (rect.width < 4 || rect.height < 4) continue;
         // mostly outside the screen (clipped by a scroller) → not actually visible
         if (rect.width * rect.height < .9 * ro.size.width * ro.size.height) continue;
@@ -301,7 +309,10 @@ void main() {
     'clinic-letterhead': (() => const LetterheadScreen(), false),
     'notifications': (() => const NotificationsScreen(), false),
     'register': (() => const RegisterScreen(mobile: '09125550000', proof: 'demo-proof-09125550000'), false),
-    'code': (() => const CodeScreen(mobile: '09125550000', testMode: true), false),
+    'code': (() => const CodeScreen(mobile: '09125550000', purpose: SmsPurpose.signup), false),
+    'signup-mobile': (() => const PhoneStepScreen(purpose: SmsPurpose.signup), false),
+    'forgot-mobile': (() => const PhoneStepScreen(purpose: SmsPurpose.reset), false),
+    'new-password': (() => const NewPasswordScreen(mobile: '09121111111', proof: 'x'), false),
     'login': (() => const LoginScreen(), false),
     'admin-dashboard': (() => AdminDashboard(onNavigate: (_) {}), true),
     'admin-orders': (() => const OrdersScreen(), true),

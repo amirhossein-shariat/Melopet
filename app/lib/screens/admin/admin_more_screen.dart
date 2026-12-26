@@ -108,7 +108,7 @@ class _LabSettingsScreenState extends State<LabSettingsScreen> {
     'about': 'درباره ما',
   };
 
-  /// Fees for the urgent courier estimate and the length of the lab's pick-up round.
+  /// Tariff of the urgent courier and the length of the lab's pick-up round.
   static const _courierFields = {
     'urgent_base_fee': 'پیک فوری: مبلغ پایه ($kCurrency)',
     'urgent_per_km': 'پیک فوری: هر کیلومتر ($kCurrency)',
@@ -180,7 +180,7 @@ class _LabSettingsScreenState extends State<LabSettingsScreen> {
               padding: EdgeInsets.only(bottom: 10),
               child: Text(
                 'ارسال عادی رایگان است و پیک آزمایشگاه هر چند ساعت یک دور می‌آید. هزینه ارسال فوری از روی فاصله‌ی محل مرکز تا آزمایشگاه '
-                'تخمین زده می‌شود (تا زمانی که به سرویس پیک وصل شویم) و به مبلغ سفارش اضافه می‌شود.',
+                'محاسبه می‌شود (مبلغ پایه + کیلومتر × نرخ، با حداقل مبلغ) و به مبلغ سفارش اضافه می‌شود.',
                 style: TextStyle(fontSize: 12.5, height: 1.6),
               ),
             ),

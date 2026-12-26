@@ -2,22 +2,19 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:provider/provider.dart';
 
 import '../../services/api.dart';
-import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../utils/format.dart';
 import '../../widgets/glass.dart';
+import 'new_password_screen.dart';
 import 'register_screen.dart';
 
-/// Enter the 4-digit SMS code. Existing clinics are signed in; new numbers go on to registration.
+/// Enter the 4-digit SMS code, then go on to registration or to choosing a new password.
 class CodeScreen extends StatefulWidget {
   final String mobile;
-
-  /// Server is in test mode: the code is fixed and no SMS is sent.
-  final bool testMode;
-  const CodeScreen({super.key, required this.mobile, required this.testMode});
+  final SmsPurpose purpose;
+  const CodeScreen({super.key, required this.mobile, required this.purpose});
 
   @override
   State<CodeScreen> createState() => _CodeScreenState();
@@ -65,21 +62,16 @@ class _CodeScreenState extends State<CodeScreen> {
     if (_loading) return;
     setState(() => _loading = true);
     try {
-      final proof = await Api.verifyCode(widget.mobile, enNum(_ctrl.text));
+      final proof = await Api.verifyCode(widget.mobile, enNum(_ctrl.text), widget.purpose);
       if (!mounted) return;
-      if (proof == null) {
-        // existing clinic: signed in — go back to the root, which shows the app
-        final state = context.read<AppState>();
-        Navigator.of(context).popUntil((r) => r.isFirst);
-        await state.onLoggedIn();
-      } else {
-        await Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (_) => RegisterScreen(mobile: widget.mobile, proof: proof),
-          ),
-        );
-      }
+      await Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => widget.purpose == SmsPurpose.signup
+              ? RegisterScreen(mobile: widget.mobile, proof: proof)
+              : NewPasswordScreen(mobile: widget.mobile, proof: proof),
+        ),
+      );
     } catch (e) {
       if (mounted) {
         setState(() => _error = true);
@@ -94,7 +86,7 @@ class _CodeScreenState extends State<CodeScreen> {
 
   Future<void> _resend() async {
     try {
-      await Api.requestCode(widget.mobile);
+      await Api.requestCode(widget.mobile, widget.purpose);
       _startTimer();
       if (mounted) toast(context, 'کد جدید ارسال شد');
     } catch (e) {
@@ -125,26 +117,10 @@ class _CodeScreenState extends State<CodeScreen> {
                     style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
                   ),
                   const SizedBox(height: 24),
-                  if (widget.testMode)
-                    Glass(
-                      margin: const EdgeInsets.only(bottom: 18),
-                      tint: MP.warning.withValues(alpha: .18),
-                      padding: const EdgeInsets.all(12),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.science_rounded, color: MP.warning),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              'حالت آزمایشی: پنل پیامک هنوز فعال نیست و پیامکی ارسال نمی‌شود.\n'
-                              // only the built-in demo has a known code; a real server's test code is private
-                              '${Api.isDemo ? 'کد ورود را ۱۱۱۱ وارد کنید.' : 'کد آزمایشی را از مدیر آزمایشگاه بگیرید.'}',
-                              style: const TextStyle(fontSize: 12.5, height: 1.7, fontWeight: FontWeight.w600),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                  if (Api.isDemo) ...[
+                    const Text('نسخه نمایشی: کد ۱۱۱۱', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 14),
+                  ],
                   // 4 boxes driven by one hidden text field
                   GestureDetector(
                     onTap: () => _focus.requestFocus(),

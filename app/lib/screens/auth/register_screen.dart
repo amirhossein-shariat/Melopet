@@ -1,6 +1,3 @@
-import 'dart:convert';
-import 'dart:math';
-
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
@@ -13,6 +10,7 @@ import '../../widgets/form_bits.dart';
 import '../../widgets/glass.dart';
 import '../../utils/schedule.dart';
 import '../../widgets/location.dart';
+import '../../widgets/password_fields.dart';
 import '../../widgets/work_schedule.dart';
 
 import 'package:latlong2/latlong.dart';
@@ -30,9 +28,12 @@ class RegisterScreen extends StatefulWidget {
 class _RegisterScreenState extends State<RegisterScreen> {
   int _step = 0;
   bool _loading = false;
+  final _scroll = ScrollController();
   final _forms = List.generate(3, (_) => GlobalKey<FormState>());
 
-  // step 1 — center
+  // step 1 — sign-in password + center
+  final password = TextEditingController();
+  final passwordConfirm = TextEditingController();
   String clinicType = 'clinic';
   final clinicName = TextEditingController();
   final doctorName = TextEditingController();
@@ -58,7 +59,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Future<void> _next() async {
     if (!validateForm(context, _forms[_step])) return;
     if (_step < 2) {
-      setState(() => _step++);
+      _goTo(_step + 1);
       return;
     }
     if (!accepted) {
@@ -68,13 +69,39 @@ class _RegisterScreenState extends State<RegisterScreen> {
     await _submit();
   }
 
+  @override
+  void dispose() {
+    _scroll.dispose();
+    for (final c in [
+      password,
+      passwordConfirm,
+      clinicName,
+      doctorName,
+      councilNo,
+      phone,
+      contactPerson,
+      contactMobile,
+      city,
+      address,
+      email,
+      instagram,
+    ]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  /// Every step starts at its top, wherever the previous one was scrolled to.
+  void _goTo(int step) {
+    setState(() => _step = step);
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
+
   Future<void> _submit() async {
     setState(() => _loading = true);
     try {
       final m = widget.mobile;
-      // sign-in is by SMS code, so the account gets a random password nobody needs to know
-      final rnd = Random.secure();
-      final pass = base64Url.encode(List<int>.generate(24, (_) => rnd.nextInt(256)));
+      final pass = enNum(password.text);
       final files = <http.MultipartFile>[
         if (logo != null) logo!.toMultipart('logo'),
         if (letterhead != null) letterhead!.toMultipart('letterhead'),
@@ -109,7 +136,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             },
             files: files,
           );
-      await Api.pb.collection('users').authWithPassword(m, pass);
+      await Api.signIn(m, pass);
       if (!mounted) return;
       await context.read<AppState>().onLoggedIn();
       if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
@@ -126,7 +153,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     return PopScope(
       canPop: _step == 0,
       onPopInvokedWithResult: (did, _) {
-        if (!did) setState(() => _step--);
+        if (!did) _goTo(_step - 1);
       },
       child: MPScaffold(
         title: 'ثبت‌نام همکار',
@@ -169,6 +196,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ),
               Expanded(
                 child: SingleChildScrollView(
+                  controller: _scroll,
                   padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
                   child: AnimatedSwitcher(
                     duration: const Duration(milliseconds: 300),
@@ -181,7 +209,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 child: Row(
                   children: [
                     if (_step > 0) ...[
-                      OutlinedButton(onPressed: () => setState(() => _step--), child: const Text('قبلی')),
+                      OutlinedButton(onPressed: () => _goTo(_step - 1), child: const Text('قبلی')),
                       const SizedBox(width: 12),
                     ],
                     Expanded(
@@ -223,6 +251,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ],
                 ),
               ),
+              const Text('رمز ورود به برنامه', style: TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 8),
+              PasswordFields(password: password, confirm: passwordConfirm),
               const Text('نوع مرکز', style: TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
               ChoiceRow(options: clinicTypeLabels, value: clinicType, onChanged: (v) => setState(() => clinicType = v)),

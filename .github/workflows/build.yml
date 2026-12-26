@@ -2,8 +2,9 @@ name: Build Melopet
 
 # Every push: checks the backend (vet, build, smoke test) and the app (analyze, test).
 # The Android APK + release files are built ONLY on demand:
-#   Actions → Build Melopet → Run workflow (optionally with your server address),
-#   or by pushing a tag like v1.0.0.
+#   Actions → Build Melopet → Run workflow with your server address (https://...),
+#   or by pushing a tag like v1.0.0 (then set the API_URL repository variable).
+# A release APK always needs the signing secrets (see docs/DEPLOY.md).
 
 on:
   push:
@@ -78,7 +79,7 @@ jobs:
       run:
         working-directory: app
     env:
-      API_URL: ${{ github.event.inputs.api_url || vars.API_URL || 'http://10.0.2.2:8090' }}
+      API_URL: ${{ github.event.inputs.api_url || vars.API_URL }}
       KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
     steps:
       - uses: actions/checkout@v4
@@ -92,8 +93,17 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-      - name: Release signing (optional)
-        if: ${{ env.KEYSTORE_BASE64 != '' }}
+      - name: Check release settings
+        run: |
+          case "$API_URL" in
+            https://?*) echo "Server: $API_URL" ;;
+            *) echo "::error::Give the server address (https://...) in the api_url field or the API_URL variable"; exit 1 ;;
+          esac
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::Release signing key is missing: add the KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD secrets"
+            exit 1
+          fi
+      - name: Release signing
         run: |
           echo "$KEYSTORE_BASE64" | base64 -d > android/app/melopet.jks
           cat > android/key.properties <<EOF

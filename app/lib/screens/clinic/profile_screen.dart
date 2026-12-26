@@ -13,6 +13,7 @@ import '../../utils/schedule.dart';
 import '../../widgets/location.dart';
 import '../../widgets/work_schedule.dart';
 import '../../widgets/logo.dart';
+import '../../widgets/password_fields.dart';
 
 import 'package:latlong2/latlong.dart';
 
@@ -131,7 +132,7 @@ class ProfileScreen extends StatelessWidget {
             'اعلان‌ها',
             () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen())),
           ),
-          if (state.isAdmin) _tile(context, Icons.lock_reset_rounded, MP.sky, 'تغییر رمز عبور', () => _changePassword(context)),
+          _tile(context, Icons.lock_reset_rounded, MP.sky, 'تغییر رمز عبور', () => _changePassword(context)),
           const SectionTitle('ظاهر برنامه'),
           Glass(
             padding: const EdgeInsets.all(8),
@@ -233,15 +234,16 @@ class ProfileScreen extends StatelessWidget {
       context: context,
       builder: (c) => AlertDialog(
         title: const Text('تغییر رمز عبور'),
-        content: Form(
-          key: form,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Field(old, 'رمز فعلی', obscure: true, ltr: true, required: true),
-              Field(p1, 'رمز جدید', obscure: true, ltr: true, required: true, validator: (s) => s.length < 8 ? 'حداقل ۸ کاراکتر' : null),
-              Field(p2, 'تکرار رمز جدید', obscure: true, ltr: true, required: true, validator: (s) => s != p1.text ? 'یکسان نیست' : null),
-            ],
+        content: SingleChildScrollView(
+          child: Form(
+            key: form,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Field(old, 'رمز فعلی', obscure: true, ltr: true, required: true),
+                PasswordFields(password: p1, confirm: p2, label: 'رمز جدید'),
+              ],
+            ),
           ),
         ),
         actions: [
@@ -254,8 +256,9 @@ class ProfileScreen extends StatelessWidget {
     try {
       final me = Api.me!;
       final mobile = me.getStringValue('mobile');
-      await Api.pb.collection('users').update(me.id, body: {'oldPassword': old.text, 'password': p1.text, 'passwordConfirm': p2.text});
-      await Api.pb.collection('users').authWithPassword(mobile, p1.text);
+      final next = enNum(p1.text);
+      await Api.pb.collection('users').update(me.id, body: {'oldPassword': enNum(old.text), 'password': next, 'passwordConfirm': next});
+      await Api.signIn(mobile, next); // changing the password signs out every session
       if (context.mounted) toast(context, 'رمز عبور تغییر کرد');
     } catch (e) {
       if (context.mounted) toast(context, Api.error(e), error: true);

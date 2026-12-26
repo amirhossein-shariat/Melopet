@@ -11,7 +11,7 @@ class DeliveryOptionsData {
   final String? urgentReason;
   final num urgentFee;
 
-  /// estimate (built-in distance estimate) or the courier service's own price
+  /// estimate (the lab's own distance tariff) or a courier service's price
   final String source;
   final num distanceKm;
   final String quote;
@@ -27,8 +27,6 @@ class DeliveryOptionsData {
     this.quote = '',
     DateTime? fetchedAt,
   }) : fetchedAt = fetchedAt ?? DateTime.now();
-
-  bool get isEstimate => source == 'estimate';
 
   /// The signed quote is only valid for a short time; refresh before it expires.
   bool get stale => DateTime.now().difference(fetchedAt) > const Duration(minutes: 10);

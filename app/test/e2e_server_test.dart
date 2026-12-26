@@ -1,8 +1,13 @@
 // The whole business flow against a REAL Melopet server (not the built-in demo), through the same
 // PocketBase SDK calls and app services the screens use. Skipped unless a server is given:
 //
+// The test plays the SMS panel itself (to read the codes), so start the server with:
+//
+//   MELOPET_ADMIN_PASSWORD=... MELOPET_SMS_PROVIDER=smsir MELOPET_SMS_API_KEY=test \
+//   MELOPET_SMS_TEMPLATE=1 MELOPET_SMS_BASE_URL=http://127.0.0.1:8095 ./melopet-server serve
+//
 //   MELOPET_E2E_URL=http://127.0.0.1:8090 MELOPET_E2E_ADMIN_PASSWORD=... \
-//   MELOPET_E2E_CODE=1111 flutter test test/e2e_server_test.dart
+//   MELOPET_E2E_SMS_PORT=8095 flutter test test/e2e_server_test.dart
 //
 // Use a throw-away server: it creates clinics, orders, payments and messages.
 import 'dart:async';
@@ -27,7 +32,7 @@ http.MultipartFile _image(String field) => http.MultipartFile.fromBytes(field, _
 void main() {
   final url = Platform.environment['MELOPET_E2E_URL'];
   final adminPassword = Platform.environment['MELOPET_E2E_ADMIN_PASSWORD'] ?? '';
-  final code = Platform.environment['MELOPET_E2E_CODE'] ?? '1111';
+  final smsPort = int.tryParse(Platform.environment['MELOPET_E2E_SMS_PORT'] ?? '') ?? 8095;
 
   test(
     'real server: sign-up → approval → order → results → statement → payment → chat',
@@ -35,6 +40,17 @@ void main() {
       // PDF fonts need the asset bundle; the test binding would block real HTTP, so lift that.
       TestWidgetsFlutterBinding.ensureInitialized();
       HttpOverrides.global = null;
+
+      // ---- a stand-in SMS panel: remembers the last code sent to each mobile
+      final codes = <String, String>{};
+      final panel = await HttpServer.bind('127.0.0.1', smsPort);
+      panel.listen((req) async {
+        final body = jsonDecode(await utf8.decodeStream(req)) as Map;
+        codes[body['mobile'] as String] = (body['parameters'] as List).first['value'] as String;
+        req.response.write('{"status":1,"message":"ok"}');
+        await req.response.close();
+      });
+      addTearDown(() => panel.close(force: true));
 
       final admin = PocketBase(url!);
       final clinic = PocketBase(url);
@@ -60,18 +76,21 @@ void main() {
           );
       await admin.collection('promotions').create(body: {'title': 'تست', 'code': 'E2E$mobile', 'discount_percent': 10, 'active': true});
 
-      // ---- clinic signs up with an SMS code (registration screen)
-      expect(await Api.requestCode(mobile), isTrue, reason: 'server must be in SMS test mode for this test');
-      final proof = await Api.verifyCode(mobile, code);
-      expect(proof, isNotNull);
+      // ---- clinic signs up: mobile verified by SMS, password of its own choosing
+      await Api.requestCode(mobile, SmsPurpose.signup);
+      await expectLater(
+        Api.verifyCode(mobile, codes[mobile] == '0000' ? '1111' : '0000', SmsPurpose.signup),
+        throwsA(isA<ClientException>()),
+      );
+      final proof = await Api.verifyCode(mobile, codes[mobile]!, SmsPurpose.signup);
       await clinic
           .collection('users')
           .create(
             body: {
               'mobile': mobile,
               'otp_proof': proof,
-              'password': 'random-password-123',
-              'passwordConfirm': 'random-password-123',
+              'password': 'first-password',
+              'passwordConfirm': 'first-password',
               'clinic_name': 'کلینیک آزمون',
               'doctor_name': 'دکتر آزمون',
               'clinic_type': 'clinic',
@@ -89,7 +108,7 @@ void main() {
             },
             files: [_image('logo'), _image('letterhead')],
           );
-      await clinic.collection('users').authWithPassword(mobile, 'random-password-123');
+      await Api.signIn(mobile, 'first-password');
       final me = Api.me!;
       expect(me.getBoolValue('approved'), isFalse);
       expect(me.getStringValue('logo'), isNotEmpty);
@@ -247,12 +266,23 @@ void main() {
       final stats = await admin.send<Map<String, dynamic>>('/api/melopet/admin/stats');
       expect(stats['revenue'], greaterThanOrEqualTo(owed));
 
-      // ---- signing in again later is just mobile + code
+      // ---- later: sign in with the password; forgotten password → SMS code → new one
       clinic.authStore.clear();
-      await Future<void>.delayed(const Duration(seconds: 21)); // server's resend pause
-      await Api.requestCode(mobile);
-      expect(await Api.verifyCode(mobile, code), isNull);
+      await Api.signIn(mobile, 'first-password');
       expect(Api.me!.id, me.id);
+      clinic.authStore.clear();
+      await expectLater(Api.requestCode(mobile, SmsPurpose.signup), throwsA(isA<ClientException>()), reason: 'already registered');
+      for (var i = 0; i < 3; i++) {
+        await expectLater(Api.signIn(mobile, 'wrong-password'), throwsA(isA<ClientException>()));
+      }
+      await Future<void>.delayed(const Duration(seconds: 21)); // server's resend pause
+      await Api.requestCode(mobile, SmsPurpose.reset);
+      final reset = await Api.verifyCode(mobile, codes[mobile]!, SmsPurpose.reset);
+      await Api.resetPassword(mobile, reset, 'second-password');
+      expect(Api.me!.id, me.id);
+      await expectLater(Api.resetPassword(mobile, reset, 'third-password'), throwsA(isA<ClientException>()), reason: 'proof used once');
+      await expectLater(Api.signIn(mobile, 'first-password'), throwsA(isA<ClientException>()));
+      await Api.signIn(mobile, 'second-password');
     },
     skip: url == null ? 'set MELOPET_E2E_URL to run against a real server' : false,
     timeout: const Timeout(Duration(minutes: 3)),

@@ -61,6 +61,7 @@ class Field extends StatelessWidget {
   }
 }
 
+String? passwordValidator(String s) => s.length < 8 ? 'رمز باید حداقل ۸ کاراکتر باشد' : null;
 String? mobileValidator(String s) => RegExp(r'^09\d{9}$').hasMatch(s) ? null : 'شماره موبایل معتبر نیست (09xxxxxxxxx)';
 String? phoneValidator(String s) => RegExp(r'^[0-9\-\s]{6,15}$').hasMatch(s) ? null : 'شماره تلفن معتبر نیست';
 

@@ -10,22 +10,6 @@ import (
 	"time"
 )
 
-func TestTestModeFollowsPanelConfiguration(t *testing.T) {
-	t.Setenv("MELOPET_SMS_TEST_MODE", "")
-	t.Setenv("MELOPET_SMS_PROVIDER", "")
-	if !smsTestMode() {
-		t.Fatal("without a panel the server must be in test mode")
-	}
-	t.Setenv("MELOPET_SMS_PROVIDER", "smsir")
-	if smsTestMode() {
-		t.Fatal("with a panel configured the fixed code must be off")
-	}
-	t.Setenv("MELOPET_SMS_TEST_MODE", "true")
-	if !smsTestMode() {
-		t.Fatal("an explicit setting wins")
-	}
-}
-
 func TestSMSIRRequestAndFailure(t *testing.T) {
 	answer := `{"status":1,"message":"ok"}`
 	var got map[string]any

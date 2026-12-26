@@ -22,8 +22,9 @@ import (
 //	MELOPET_SMS_TEMPLATE   smsir: numeric template id · kavenegar: template name
 //	MELOPET_SMS_PARAM      smsir only: the template's parameter name (default "Code")
 //
+//	MELOPET_SMS_BASE_URL   only for automated tests: another address for the panel's API
+//
 // Both send a pre-approved "verification" template, which is what panels require for OTP codes.
-// As soon as a provider is configured the fixed test code is switched off (see smsTestMode).
 
 var (
 	smsIRBaseURL     = "https://api.sms.ir"
@@ -32,7 +33,14 @@ var (
 )
 
 type smsConfig struct {
-	provider, apiKey, template, param string
+	provider, apiKey, template, param, baseURL string
+}
+
+func (c smsConfig) base(official string) string {
+	if c.baseURL != "" {
+		return c.baseURL
+	}
+	return official
 }
 
 func loadSMSConfig() smsConfig {
@@ -41,6 +49,7 @@ func loadSMSConfig() smsConfig {
 		apiKey:   strings.TrimSpace(os.Getenv("MELOPET_SMS_API_KEY")),
 		template: strings.TrimSpace(os.Getenv("MELOPET_SMS_TEMPLATE")),
 		param:    strings.TrimSpace(os.Getenv("MELOPET_SMS_PARAM")),
+		baseURL:  strings.TrimRight(strings.TrimSpace(os.Getenv("MELOPET_SMS_BASE_URL")), "/"),
 	}
 	if c.param == "" {
 		c.param = "Code"
@@ -98,7 +107,7 @@ func sendSMSIR(ctx context.Context, c smsConfig, mobile, code string) error {
 	if err != nil {
 		return err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, smsIRBaseURL+"/v1/send/verify", bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base(smsIRBaseURL)+"/v1/send/verify", bytes.NewReader(body))
 	if err != nil {
 		return err
 	}
@@ -122,7 +131,7 @@ func sendSMSIR(ctx context.Context, c smsConfig, mobile, code string) error {
 
 func sendKavenegar(ctx context.Context, c smsConfig, mobile, code string) error {
 	form := url.Values{"receptor": {mobile}, "token": {code}, "template": {c.template}}
-	endpoint := kavenegarBaseURL + "/v1/" + url.PathEscape(c.apiKey) + "/verify/lookup.json"
+	endpoint := c.base(kavenegarBaseURL) + "/v1/" + url.PathEscape(c.apiKey) + "/verify/lookup.json"
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(form.Encode()))
 	if err != nil {
 		return fmt.Errorf("kavenegar: cannot build the request") // the URL holds the API key

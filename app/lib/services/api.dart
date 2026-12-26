@@ -1,16 +1,18 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:http/http.dart' as http;
 import 'package:pocketbase/pocketbase.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'demo/demo_server.dart';
 
-/// Default backend address. Override at build time:
-///   flutter build apk --dart-define=API_URL=https://api.melopet.ir
-/// or at runtime from the login screen (long-press the logo).
+/// Backend address, baked in at build time:
+///   flutter build apk --release --dart-define=API_URL=https://api.melopet.ir
+/// (the default only reaches a server on the developer's own computer from the Android emulator).
 const kDefaultApiUrl = String.fromEnvironment('API_URL', defaultValue: 'http://10.0.2.2:8090');
 
-/// Build the web/APK in demo mode (in-app fake backend, no server needed):
+/// Build the web demo (in-app fake backend, no server needed):
 ///   flutter build web --dart-define=DEMO=true
+/// A release build made without this flag cannot reach the demo backend at all.
 const kDemoBuild = bool.fromEnvironment('DEMO');
 
 const kAuthKey = 'pb_auth';
@@ -18,18 +20,24 @@ const kServerKey = 'server_url';
 const kDemoKey = 'demo_mode';
 const kAuthModeKey = 'auth_mode';
 
+/// Why an SMS code is requested.
+enum SmsPurpose { signup, reset }
+
 /// Single access point to the PocketBase backend.
 class Api {
   Api._();
   static late PocketBase pb;
   static late SharedPreferences prefs;
 
+  static bool _demo = false;
+
   /// True while the app talks to the built-in fake backend instead of a real server.
-  static bool isDemo = false;
+  /// Only demo builds and developer (debug) builds can ever do that.
+  static bool get isDemo => (kDemoBuild || kDebugMode) && _demo;
 
   static Future<void> init() async {
     prefs = await SharedPreferences.getInstance();
-    isDemo = prefs.getBool(kDemoKey) ?? kDemoBuild;
+    _demo = prefs.getBool(kDemoKey) ?? kDemoBuild;
     // never reuse a sign-in made against the other kind of backend
     final mode = isDemo ? 'demo' : 'real';
     if (prefs.getString(kAuthModeKey) != mode) {
@@ -40,7 +48,7 @@ class Api {
   }
 
   static Future<void> setDemo(bool on) async {
-    isDemo = on;
+    _demo = on;
     await prefs.setBool(kDemoKey, on);
     await prefs.setString(kAuthModeKey, on ? 'demo' : 'real');
     await prefs.remove(kAuthKey);
@@ -62,7 +70,8 @@ class Api {
   }
 
   static String serverUrl(SharedPreferences prefs) {
-    final v = prefs.getString(kServerKey);
+    // a release build talks only to the address it was built with
+    final v = kDebugMode ? prefs.getString(kServerKey) : null;
     return (v == null || v.trim().isEmpty) ? kDefaultApiUrl : v.trim();
   }
 
@@ -97,25 +106,34 @@ class Api {
     return res.bodyBytes;
   }
 
-  // ------------------------------------------------------------ SMS-code login
+  // ------------------------------------------------------------ sign-in
+  // Clinics: mobile + password. An SMS code is needed only to sign up or to reset a forgotten
+  // password ([SmsPurpose]). The lab admin uses the admin ID + password.
 
-  /// Sends a 4-digit code by SMS. Returns true when the server is in TEST MODE
-  /// (fixed code, nothing is actually sent).
-  static Future<bool> requestCode(String mobile) async {
-    final r = await pb.send<Map<String, dynamic>>('/api/melopet/auth/request-code', method: 'POST', body: {'mobile': mobile});
-    return r['test_mode'] == true;
+  static Future<void> signIn(String identity, String password) => pb.collection('users').authWithPassword(identity, password);
+
+  /// Sends a 4-digit code by SMS.
+  static Future<void> requestCode(String mobile, SmsPurpose purpose) =>
+      pb.send('/api/melopet/auth/request-code', method: 'POST', body: {'mobile': mobile, 'purpose': purpose.name});
+
+  /// Verifies the code and returns the proof needed for the next step.
+  static Future<String> verifyCode(String mobile, String code, SmsPurpose purpose) async {
+    final r = await pb.send<Map<String, dynamic>>(
+      '/api/melopet/auth/verify',
+      method: 'POST',
+      body: {'mobile': mobile, 'code': code, 'purpose': purpose.name},
+    );
+    return '${r['proof']}';
   }
 
-  /// Verifies the code. For an existing clinic the user is signed in and `null`
-  /// is returned; for a new number the signup proof token is returned.
-  static Future<String?> verifyCode(String mobile, String code) async {
-    final r = await pb.send<Map<String, dynamic>>('/api/melopet/auth/verify', method: 'POST', body: {'mobile': mobile, 'code': code});
-    // existing clinic → PocketBase auth response {token, record, meta}; new number → {registered:false, proof}
-    if (r['token'] != null && r['record'] != null) {
-      pb.authStore.save('${r['token']}', RecordModel.fromJson(Map<String, dynamic>.from(r['record'] as Map)));
-      return null;
-    }
-    return '${r['proof']}';
+  /// Sets a new password for a forgotten one and signs in.
+  static Future<void> resetPassword(String mobile, String proof, String password) async {
+    final r = await pb.send<Map<String, dynamic>>(
+      '/api/melopet/auth/reset-password',
+      method: 'POST',
+      body: {'mobile': mobile, 'proof': proof, 'password': password, 'passwordConfirm': password},
+    );
+    pb.authStore.save('${r['token']}', RecordModel.fromJson(Map<String, dynamic>.from(r['record'] as Map)));
   }
 
   static Future<void> refreshMe() async {

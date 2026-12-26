@@ -26,48 +26,56 @@ void main() {
       expect(() => login('melopet', 'nope'), throwsA(isA<ClientException>()));
     });
 
-    test('SMS code: only 1111 works; new numbers get a proof and can register; admin cannot use codes', () async {
-      final pb = client();
-      final sent = await pb.send('/api/melopet/auth/request-code', method: 'POST', body: {'mobile': '09125550000'});
-      expect(sent['test_mode'], true);
-      expect(
-        () => pb.send('/api/melopet/auth/verify', method: 'POST', body: {'mobile': '09125550000', 'code': '2222'}),
-        throwsA(isA<ClientException>()),
+    Future<String> proofFor(PocketBase pb, String mobile, String purpose) async {
+      await pb.send('/api/melopet/auth/request-code', method: 'POST', body: {'mobile': mobile, 'purpose': purpose});
+      final v = await pb.send<Map<String, dynamic>>(
+        '/api/melopet/auth/verify',
+        method: 'POST',
+        body: {'mobile': mobile, 'code': '1111', 'purpose': purpose},
       );
-      final v = await pb.send('/api/melopet/auth/verify', method: 'POST', body: {'mobile': '09125550000', 'code': '1111'});
-      expect(v['registered'], false);
+      return v['proof'] as String;
+    }
 
-      // registration needs the proof…
-      expect(
-        () => pb.collection('users').create(body: {'mobile': '09125550000', 'password': 'abcdefgh', 'passwordConfirm': 'abcdefgh'}),
+    test('sign-up needs a verified mobile number; a registered number cannot sign up again', () async {
+      final pb = client();
+      await expectLater(
+        pb.send('/api/melopet/auth/request-code', method: 'POST', body: {'mobile': '09121111111', 'purpose': 'signup'}),
         throwsA(isA<ClientException>()),
       );
-      // …and can't forge a role
-      final rec = await pb
-          .collection('users')
-          .create(
-            body: {
-              'mobile': '09125550000',
-              'otp_proof': v['proof'],
-              'password': 'abcdefgh',
-              'passwordConfirm': 'abcdefgh',
-              'clinic_name': 'کلینیک نو',
-              'role': 'admin',
-            },
-          );
+      await expectLater(
+        pb.send('/api/melopet/auth/verify', method: 'POST', body: {'mobile': '09125550000', 'code': '2222', 'purpose': 'signup'}),
+        throwsA(isA<ClientException>()),
+      );
+      final body = {
+        'mobile': '09125550000',
+        'password': 'abcdefgh',
+        'passwordConfirm': 'abcdefgh',
+        'clinic_name': 'کلینیک نو',
+        'role': 'admin',
+      };
+      await expectLater(pb.collection('users').create(body: body), throwsA(isA<ClientException>()));
+      final rec = await pb.collection('users').create(body: {...body, 'otp_proof': await proofFor(pb, '09125550000', 'signup')});
       expect(rec.getStringValue('role'), 'clinic');
       expect(rec.getBoolValue('approved'), false);
+      await pb.collection('users').authWithPassword('09125550000', 'abcdefgh');
+    });
 
-      // existing clinic signs in with the code
-      final again = await pb.send('/api/melopet/auth/verify', method: 'POST', body: {'mobile': '09121111111', 'code': '1111'});
-      expect(again['meta']['registered'], true);
-      expect(again['token'], isNotEmpty);
-
-      // admin must use ID + password
-      expect(
-        () => pb.send('/api/melopet/auth/verify', method: 'POST', body: {'mobile': '09000000000', 'code': '1111'}),
-        throwsA(isA<ClientException>().having((e) => e.statusCode, 'status', 403)),
-      );
+    test('forgot password: code → new password; only for clinics, and the proof works once', () async {
+      final pb = client();
+      for (final mobile in ['09000000000', '09129999999']) {
+        await expectLater(
+          pb.send('/api/melopet/auth/request-code', method: 'POST', body: {'mobile': mobile, 'purpose': 'reset'}),
+          throwsA(isA<ClientException>()),
+          reason: mobile,
+        );
+      }
+      final proof = await proofFor(pb, '09121111111', 'reset');
+      final body = {'mobile': '09121111111', 'proof': proof, 'password': 'new-password', 'passwordConfirm': 'new-password'};
+      final res = await pb.send<Map<String, dynamic>>('/api/melopet/auth/reset-password', method: 'POST', body: body);
+      expect(res['token'], isNotEmpty);
+      await expectLater(pb.send('/api/melopet/auth/reset-password', method: 'POST', body: body), throwsA(isA<ClientException>()));
+      await expectLater(login('09121111111', 'demo1234'), throwsA(isA<ClientException>()));
+      await login('09121111111', 'new-password');
     });
   });
 
