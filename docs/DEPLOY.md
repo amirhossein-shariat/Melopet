@@ -55,6 +55,7 @@ MELOPET_SUPERUSER_PASSWORD=<رمز قوی دیگر، حداقل ۱۰ کاراک�
 MELOPET_SMS_PROVIDER=smsir            # یا kavenegar
 MELOPET_SMS_API_KEY=<کلید پنل>
 MELOPET_SMS_TEMPLATE=<smsir: شماره‌ی الگو | kavenegar: نام الگو>
+MELOPET_SMS_TEMPLATE_RESET=   # optional: separate template for "forgot password"
 ```
 3. برنامه را ری‌استارت کنید.
 4. با شماره‌ی خودتان ثبت‌نام را امتحان کنید. اگر پیامک نرسید، علت در لاگ‌ها (داشبورد `/_/` ← Logs) نوشته شده است.

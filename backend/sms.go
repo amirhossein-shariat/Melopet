@@ -20,6 +20,7 @@ import (
 //	MELOPET_SMS_PROVIDER   smsir | kavenegar
 //	MELOPET_SMS_API_KEY    the panel's API key (secret)
 //	MELOPET_SMS_TEMPLATE   smsir: numeric template id · kavenegar: template name
+//	MELOPET_SMS_TEMPLATE_RESET  optional: another template for "forgot password"
 //	MELOPET_SMS_PARAM      smsir only: the template's parameter name (default "Code")
 //
 //	MELOPET_SMS_BASE_URL   only for automated tests: another address for the panel's API
@@ -34,6 +35,7 @@ var (
 
 type smsConfig struct {
 	provider, apiKey, template, param, baseURL string
+	resetTemplate                              string
 }
 
 func (c smsConfig) base(official string) string {
@@ -49,7 +51,9 @@ func loadSMSConfig() smsConfig {
 		apiKey:   strings.TrimSpace(os.Getenv("MELOPET_SMS_API_KEY")),
 		template: strings.TrimSpace(os.Getenv("MELOPET_SMS_TEMPLATE")),
 		param:    strings.TrimSpace(os.Getenv("MELOPET_SMS_PARAM")),
-		baseURL:  strings.TrimRight(strings.TrimSpace(os.Getenv("MELOPET_SMS_BASE_URL")), "/"),
+
+		resetTemplate: strings.TrimSpace(os.Getenv("MELOPET_SMS_TEMPLATE_RESET")),
+		baseURL:       strings.TrimRight(strings.TrimSpace(os.Getenv("MELOPET_SMS_BASE_URL")), "/"),
 	}
 	if c.param == "" {
 		c.param = "Code"
@@ -67,6 +71,9 @@ func (c smsConfig) check() error {
 		if _, err := strconv.Atoi(c.template); err != nil {
 			return fmt.Errorf("MELOPET_SMS_TEMPLATE must be the numeric SMS.ir template id")
 		}
+		if _, err := strconv.Atoi(c.resetTemplate); c.resetTemplate != "" && err != nil {
+			return fmt.Errorf("MELOPET_SMS_TEMPLATE_RESET must be the numeric SMS.ir template id")
+		}
 	case "kavenegar":
 		if c.template == "" {
 			return fmt.Errorf("MELOPET_SMS_TEMPLATE must be the Kavenegar template name")
@@ -81,13 +88,16 @@ func (c smsConfig) check() error {
 }
 
 // sendSMS delivers the login code to the mobile number.
-func sendSMS(mobile, code string) error {
+func sendSMS(mobile, code string, purpose ...string) error {
 	c := loadSMSConfig()
 	if !c.configured() {
 		return errSMSNotConfigured
 	}
 	if err := c.check(); err != nil {
 		return err
+	}
+	if len(purpose) > 0 && purpose[0] == purposeReset && c.resetTemplate != "" {
+		c.template = c.resetTemplate
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
 	defer cancel()

@@ -34,6 +34,13 @@ func TestSMSIRRequestAndFailure(t *testing.T) {
 		params["name"] != "Code" || params["value"] != "4321" {
 		t.Fatalf("unexpected request: %s %s %v", path, key, got)
 	}
+	t.Setenv("MELOPET_SMS_TEMPLATE_RESET", "300400")
+	if err := sendSMS("09121234567", "4321", purposeReset); err != nil || got["templateId"] != float64(300400) {
+		t.Fatalf("reset must use its own template: %v %v", err, got)
+	}
+	if err := sendSMS("09121234567", "4321", purposeSignup); err != nil || got["templateId"] != float64(100200) {
+		t.Fatalf("sign-up must use the main template: %v %v", err, got)
+	}
 	answer = `{"status":0,"message":"no credit"}`
 	if err := sendSMS("09121234567", "4321"); err == nil || !strings.Contains(err.Error(), "no credit") {
 		t.Fatalf("a refused message must be an error, got %v", err)

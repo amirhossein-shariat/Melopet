@@ -141,7 +141,7 @@ func registerAuthRoutes(se *core.ServeEvent) {
 		otpMu.Unlock()
 
 		// the panel is called without holding the lock: a slow panel must not block other users
-		if err := sendSMS(mobile, code); err != nil {
+		if err := sendSMS(mobile, code, body.Purpose); err != nil {
 			e.App.Logger().Error("sms", "error", err.Error())
 			otpMu.Lock()
 			delete(otpStore, mobile)

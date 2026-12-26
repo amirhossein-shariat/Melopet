@@ -38,6 +38,7 @@ func setup(app core.App) {
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
 		registerAuthRoutes(se)
 		registerRoutes(se)
+		registerSite(se)
 		if err := ensureSuperuser(se.App); err != nil {
 			se.App.Logger().Error("superuser from env", "error", err.Error())
 		}
