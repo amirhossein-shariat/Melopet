@@ -15,9 +15,16 @@ import (
 
 const (
 	smsPerMobilePerHour = 5
-	smsPerHourDefault   = 200 // whole server; protects the SMS credit. MELOPET_SMS_HOURLY_LIMIT
-	loginMaxFailures    = 10
-	loginWindow         = 15 * time.Minute
+	smsPerHourDefault   = 100 // whole server; protects the SMS credit. MELOPET_SMS_HOURLY_LIMIT
+	smsPerDayDefault    = 500 // whole server. MELOPET_SMS_DAILY_LIMIT
+	// wrong SMS codes per number and day: 15 tries against 100,000 codes
+	otpMaxWrongPerDay = 15
+	loginMaxFailures  = 10
+	loginWindow       = 15 * time.Minute
+
+	messagesPerHour = 300 // per clinic account
+	filesPerHour    = 40
+	ordersPerHour   = 30
 )
 
 // slidingWindow counts events per key over a time window.
@@ -25,6 +32,7 @@ type slidingWindow struct {
 	mu     sync.Mutex
 	window time.Duration
 	events map[string][]time.Time
+	swept  time.Time
 }
 
 func newSlidingWindow(window time.Duration) *slidingWindow {
@@ -56,9 +64,15 @@ func (w *slidingWindow) add(key string) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	now := time.Now()
+	// keys can come from strangers (mobile numbers, login names): drop the finished ones regularly
+	if now.Sub(w.swept) >= w.window {
+		w.swept = now
+		for k := range w.events {
+			w.recent(k, now)
+		}
+	}
 	w.events[key] = append(w.recent(key, now), now)
 }
-
 func (w *slidingWindow) reset(key string) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -67,24 +81,50 @@ func (w *slidingWindow) reset(key string) {
 
 var (
 	smsSent       = newSlidingWindow(time.Hour)
+	smsToday      = newSlidingWindow(24 * time.Hour)
+	otpWrong      = newSlidingWindow(24 * time.Hour)
 	loginFailures = newSlidingWindow(loginWindow)
+	clinicWrites  = newSlidingWindow(time.Hour)
 )
 
-func smsHourlyLimit() int {
-	if n, err := strconv.Atoi(os.Getenv("MELOPET_SMS_HOURLY_LIMIT")); err == nil && n > 0 {
+func envLimit(name string, fallback int) int {
+	if n, err := strconv.Atoi(os.Getenv(name)); err == nil && n > 0 {
 		return n
 	}
-	return smsPerHourDefault
+	return fallback
 }
 
 // allowSMS reports whether one more code may be sent to this mobile number right now, and
 // counts it when allowed.
 func allowSMS(mobile string) bool {
-	if smsSent.count(mobile) >= smsPerMobilePerHour || smsSent.count("*") >= smsHourlyLimit() {
+	if smsSent.count(mobile) >= smsPerMobilePerHour || otpWrong.count(mobile) >= otpMaxWrongPerDay ||
+		smsSent.count("*") >= envLimit("MELOPET_SMS_HOURLY_LIMIT", smsPerHourDefault) ||
+		smsToday.count("*") >= envLimit("MELOPET_SMS_DAILY_LIMIT", smsPerDayDefault) {
 		return false
 	}
 	smsSent.add(mobile)
 	smsSent.add("*")
+	smsToday.add("*")
+	return true
+}
+
+// allowMessage and allowOrder stop one clinic account from flooding the lab or filling the disk.
+func allowMessage(clinicID string, withFile bool) bool {
+	if clinicWrites.count("msg:"+clinicID) >= messagesPerHour || (withFile && clinicWrites.count("file:"+clinicID) >= filesPerHour) {
+		return false
+	}
+	clinicWrites.add("msg:" + clinicID)
+	if withFile {
+		clinicWrites.add("file:" + clinicID)
+	}
+	return true
+}
+
+func allowOrder(clinicID string) bool {
+	if clinicWrites.count("order:"+clinicID) >= ordersPerHour {
+		return false
+	}
+	clinicWrites.add("order:" + clinicID)
 	return true
 }
 

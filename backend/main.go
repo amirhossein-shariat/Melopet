@@ -23,6 +23,15 @@ func main() {
 		Automigrate: false,
 	})
 
+	setup(app)
+
+	if err := app.Start(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+// setup registers everything the lab's server adds to PocketBase (also used by the tests).
+func setup(app core.App) {
 	registerHooks(app)
 	registerSecurity(app)
 
@@ -34,10 +43,6 @@ func main() {
 		}
 		return se.Next()
 	})
-
-	if err := app.Start(); err != nil {
-		log.Fatal(err)
-	}
 }
 
 // autoApprove: when MELOPET_AUTO_APPROVE=true new clinics can request a courier

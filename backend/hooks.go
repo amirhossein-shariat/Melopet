@@ -105,6 +105,9 @@ func registerHooks(app core.App) {
 
 	// ---- payments: clinics file them as pending, the lab confirms --------
 	app.OnRecordCreateRequest("payments").BindFunc(func(e *core.RecordRequestEvent) error {
+		if e.Auth == nil {
+			return e.UnauthorizedError("", nil)
+		}
 		if e.HasSuperuserAuth() || isAdmin(e.Auth) {
 			if e.Record.GetString("status") == "" {
 				e.Record.Set("status", "confirmed")
@@ -212,6 +215,26 @@ func registerHooks(app core.App) {
 	})
 
 	// ---- chat: conversation bookkeeping + notifications --------------------
+	app.OnRecordCreateRequest("messages").BindFunc(func(e *core.RecordRequestEvent) error {
+		if e.HasSuperuserAuth() || isAdmin(e.Auth) {
+			return e.Next()
+		}
+		if e.Auth == nil {
+			return e.UnauthorizedError("", nil)
+		}
+		// a reply may only quote a message of the same chat (the lab sees the quoted text)
+		if id := e.Record.GetString("reply_to"); id != "" {
+			quoted, err := e.App.FindRecordById("messages", id)
+			if err != nil || quoted.GetString("conversation") != e.Record.GetString("conversation") {
+				return e.BadRequestError("پیام مورد پاسخ پیدا نشد", nil)
+			}
+		}
+		if !allowMessage(e.Auth.Id, len(e.Record.GetUnsavedFiles("file")) > 0) {
+			return e.TooManyRequestsError("تعداد پیام‌ها زیاد است؛ کمی بعد دوباره تلاش کنید", nil)
+		}
+		return e.Next()
+	})
+
 	app.OnRecordCreate("messages").BindFunc(func(e *core.RecordEvent) error {
 		if e.Record.GetString("kind") == "" {
 			if e.Record.GetString("file") != "" {

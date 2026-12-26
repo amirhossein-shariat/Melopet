@@ -358,6 +358,7 @@ class Export {
     Uint8List? lh;
     if (useLetterhead && clinic != null && clinic.getStringValue('letterhead').isNotEmpty) {
       try {
+        await Api.ensureFileToken();
         lh = Uint8List.fromList(await Api.download(Api.fileUrl(clinic, 'letterhead')));
       } catch (_) {}
     }

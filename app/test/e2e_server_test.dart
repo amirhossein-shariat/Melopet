@@ -79,7 +79,7 @@ void main() {
       // ---- clinic signs up: mobile verified by SMS, password of its own choosing
       await Api.requestCode(mobile, SmsPurpose.signup);
       await expectLater(
-        Api.verifyCode(mobile, codes[mobile] == '0000' ? '1111' : '0000', SmsPurpose.signup),
+        Api.verifyCode(mobile, codes[mobile] == '00000' ? '11111' : '00000', SmsPurpose.signup),
         throwsA(isA<ClientException>()),
       );
       final proof = await Api.verifyCode(mobile, codes[mobile]!, SmsPurpose.signup);
@@ -113,6 +113,11 @@ void main() {
       expect(me.getBoolValue('approved'), isFalse);
       expect(me.getStringValue('logo'), isNotEmpty);
       expect((await Api.download(Api.fileUrl(me, 'logo'))).length, _png.length);
+      // the letterhead is private: without a token it is refused, with one it downloads
+      Api.forgetFileToken();
+      await expectLater(Api.download(Api.fileUrl(me, 'letterhead')), throwsException);
+      await Api.ensureFileToken();
+      expect((await Api.download(Api.fileUrl(me, 'letterhead'))).length, _png.length);
 
       // a clinic cannot promote itself or move to another mobile number
       for (final body in [

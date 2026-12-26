@@ -36,6 +36,7 @@ const (
 	proofTTL       = 30 * time.Minute
 
 	minPasswordLen = 8
+	codeLength     = 5
 
 	purposeSignup = "signup"
 	purposeReset  = "reset"
@@ -124,7 +125,7 @@ func registerAuthRoutes(se *core.ServeEvent) {
 		if !loadSMSConfig().configured() {
 			return e.Error(http.StatusServiceUnavailable, "ارسال پیامک هنوز راه‌اندازی نشده است؛ با آزمایشگاه تماس بگیرید", nil)
 		}
-		code := security.RandomStringWithAlphabet(4, "0123456789")
+		code := security.RandomStringWithAlphabet(codeLength, "0123456789")
 
 		otpMu.Lock()
 		old, had := otpStore[mobile]
@@ -167,13 +168,15 @@ func registerAuthRoutes(se *core.ServeEvent) {
 		valid := false
 		if ok {
 			switch {
-			case time.Now().After(entry.expires) || entry.attempts >= otpMaxAttempts:
+			case time.Now().After(entry.expires) || entry.attempts >= otpMaxAttempts || otpWrong.count(mobile) >= otpMaxWrongPerDay:
 				delete(otpStore, mobile)
 			case entry.purpose == body.Purpose:
 				entry.attempts++
 				valid = subtle.ConstantTimeCompare([]byte(entry.code), []byte(code)) == 1
 				if valid {
 					delete(otpStore, mobile)
+				} else {
+					otpWrong.add(mobile)
 				}
 			}
 		}

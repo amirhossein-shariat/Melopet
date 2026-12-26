@@ -31,7 +31,7 @@ void main() {
       final v = await pb.send<Map<String, dynamic>>(
         '/api/melopet/auth/verify',
         method: 'POST',
-        body: {'mobile': mobile, 'code': '1111', 'purpose': purpose},
+        body: {'mobile': mobile, 'code': '11111', 'purpose': purpose},
       );
       return v['proof'] as String;
     }
@@ -43,7 +43,7 @@ void main() {
         throwsA(isA<ClientException>()),
       );
       await expectLater(
-        pb.send('/api/melopet/auth/verify', method: 'POST', body: {'mobile': '09125550000', 'code': '2222', 'purpose': 'signup'}),
+        pb.send('/api/melopet/auth/verify', method: 'POST', body: {'mobile': '09125550000', 'code': '22222', 'purpose': 'signup'}),
         throwsA(isA<ClientException>()),
       );
       final body = {

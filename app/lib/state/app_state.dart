@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:pocketbase/pocketbase.dart';
 
@@ -37,8 +39,11 @@ class AppState extends ChangeNotifier {
     } on ClientException catch (e) {
       if (e.statusCode == 401 || e.statusCode == 403 || e.statusCode == 404) Api.pb.authStore.clear();
     } catch (_) {}
-    await loadSettings();
-    if (loggedIn) await onLoggedIn();
+    if (loggedIn) {
+      await onLoggedIn();
+    } else {
+      await loadSettings();
+    }
   }
 
   Future<void> loadSettings() async {
@@ -49,7 +54,16 @@ class AppState extends ChangeNotifier {
     } catch (_) {}
   }
 
+  Timer? _fileTokenTimer;
+  AppLifecycleListener? _resume;
+
   Future<void> onLoggedIn() async {
+    // contact details and the card number are only readable when signed in
+    await loadSettings();
+    // keep a fresh token for private files while the app is open
+    await Api.ensureFileToken();
+    if (!Api.isDemo) _fileTokenTimer ??= Timer.periodic(const Duration(minutes: 5), (_) => Api.ensureFileToken());
+    _resume ??= AppLifecycleListener(onResume: () => Api.ensureFileToken().then((_) => notifyListeners()));
     await Notifications.instance.startForUser(onNew: (_) => refreshCounters());
     await refreshCounters();
   }
@@ -80,7 +94,22 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  void _stopFileToken() {
+    _fileTokenTimer?.cancel();
+    _fileTokenTimer = null;
+    _resume?.dispose();
+    _resume = null;
+    Api.forgetFileToken();
+  }
+
+  @override
+  void dispose() {
+    _stopFileToken();
+    super.dispose();
+  }
+
   Future<void> logout() async {
+    _stopFileToken();
     await Notifications.instance.stop();
     Api.pb.authStore.clear();
     unreadChat = 0;

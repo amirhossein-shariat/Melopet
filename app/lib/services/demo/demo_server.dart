@@ -21,7 +21,7 @@ class DemoServer {
   static final DemoServer instance = DemoServer._().._seed();
 
   static const base = 'http://demo.local';
-  static const testCode = '1111';
+  static const testCode = '11111';
 
   final Map<String, List<Map<String, dynamic>>> db = {};
   final Map<String, Uint8List> blobs = {};

@@ -41,7 +41,8 @@ jobs:
         run: |
           ./dist/melopet-server-linux-amd64 serve --http=127.0.0.1:8090 --dir=/tmp/pb &
           for i in $(seq 1 20); do curl -fs 127.0.0.1:8090/api/health && break; sleep 1; done
-          curl -fs 127.0.0.1:8090/api/collections/settings/records | grep -q "ملوپت"
+          # nothing is readable without signing in (security_test.go covers the details)
+          curl -fs 127.0.0.1:8090/api/collections/settings/records | grep -q '"totalItems":0'
       - name: Package for Liara (ready to `liara deploy`, nothing is compiled on the host)
         run: |
           mkdir -p /tmp/melopet-liara

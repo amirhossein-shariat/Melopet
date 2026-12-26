@@ -236,7 +236,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               const SizedBox(height: 4),
                               const Text(
                                 'داده‌ها نمونه‌اند و با رفرش صفحه به حالت اول برمی‌گردند. برای دیدن هر بخش یکی از دو ورود سریع زیر را بزنید. '
-                                'ثبت‌نام نمایشی: هر شماره ۰۹... و کد ۱۱۱۱.',
+                                'ثبت‌نام نمایشی: هر شماره ۰۹... و کد ۱۱۱۱۱.',
                                 style: TextStyle(fontSize: 12.5, height: 1.7),
                               ),
                               const SizedBox(height: 10),

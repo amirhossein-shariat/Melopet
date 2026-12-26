@@ -10,7 +10,7 @@ import '../../widgets/glass.dart';
 import 'new_password_screen.dart';
 import 'register_screen.dart';
 
-/// Enter the 4-digit SMS code, then go on to registration or to choosing a new password.
+/// Enter the 5-digit SMS code, then go on to registration or to choosing a new password.
 class CodeScreen extends StatefulWidget {
   final String mobile;
   final SmsPurpose purpose;
@@ -21,7 +21,7 @@ class CodeScreen extends StatefulWidget {
 }
 
 class _CodeScreenState extends State<CodeScreen> {
-  static const _length = 4;
+  static const _length = 5;
   final _ctrl = TextEditingController();
   final _focus = FocusNode();
   bool _loading = false;
@@ -109,7 +109,7 @@ class _CodeScreenState extends State<CodeScreen> {
                 children: [
                   const GlassIcon(Icons.sms_rounded, size: 76),
                   const SizedBox(height: 16),
-                  Text('کد ۴ رقمی ارسال‌شده به', style: TextStyle(color: cs.onSurface.withValues(alpha: .78))),
+                  Text('کد ۵ رقمی ارسال‌شده به', style: TextStyle(color: cs.onSurface.withValues(alpha: .78))),
                   const SizedBox(height: 4),
                   Text(
                     faNum(widget.mobile),
@@ -118,7 +118,7 @@ class _CodeScreenState extends State<CodeScreen> {
                   ),
                   const SizedBox(height: 24),
                   if (Api.isDemo) ...[
-                    const Text('نسخه نمایشی: کد ۱۱۱۱', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                    const Text('نسخه نمایشی: کد ۱۱۱۱۱', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 14),
                   ],
                   // 4 boxes driven by one hidden text field
@@ -135,8 +135,8 @@ class _CodeScreenState extends State<CodeScreen> {
                               for (var i = 0; i < _length; i++)
                                 AnimatedContainer(
                                   duration: const Duration(milliseconds: 150),
-                                  margin: const EdgeInsets.symmetric(horizontal: 6),
-                                  width: 58,
+                                  margin: const EdgeInsets.symmetric(horizontal: 4),
+                                  width: 50,
                                   height: 66,
                                   alignment: Alignment.center,
                                   decoration: BoxDecoration(

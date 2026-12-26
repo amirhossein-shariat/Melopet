@@ -124,6 +124,9 @@ func registerRoutes(se *core.ServeEvent) {
 		} else if !clinic.GetBool("approved") {
 			return e.ForbiddenError("حساب شما هنوز توسط آزمایشگاه تایید نشده است", nil)
 		}
+		if !isAdmin(e.Auth) && !allowOrder(clinic.Id) {
+			return e.TooManyRequestsError("تعداد درخواست‌ها زیاد است؛ کمی بعد دوباره تلاش کنید", nil)
+		}
 
 		catalog, err := catalogFor(e.App)
 		if err != nil {

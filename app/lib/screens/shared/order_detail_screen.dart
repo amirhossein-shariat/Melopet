@@ -12,6 +12,7 @@ import '../../utils/format.dart';
 import '../../utils/results.dart';
 import '../../widgets/form_bits.dart';
 import '../../widgets/glass.dart';
+import '../../widgets/open_file.dart';
 import '../../widgets/location.dart';
 import '../../widgets/logo.dart';
 import '../../widgets/voice.dart';
@@ -48,6 +49,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   Future<void> _load() async {
     try {
       final o = await Api.pb.collection('orders').getOne(widget.orderId, expand: 'clinic');
+      await Api.ensureFileToken();
       if (mounted) setState(() => _o = o);
     } catch (e) {
       if (mounted) setState(() => _error = Api.error(e));
@@ -327,7 +329,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
             Glass(
               margin: const EdgeInsets.only(bottom: 8),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              onTap: () => launchUrl(Api.fileUrlByName(o, f), mode: LaunchMode.externalApplication),
+              onTap: () => openRecordFile(o, f),
               child: Row(
                 children: [
                   const Icon(Icons.attach_file_rounded),
@@ -393,7 +395,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           children: [
             if (text.isNotEmpty) SelectableText(text, style: const TextStyle(height: 1.8)),
             if (text.isNotEmpty && voice.isNotEmpty) const Divider(height: 20),
-            if (voice.isNotEmpty) VoicePlayer.url(Api.fileUrlByName(o, voice).toString(), seconds: o.getIntValue('history_voice_seconds')),
+            if (voice.isNotEmpty) VoicePlayer.record(o, voice, seconds: o.getIntValue('history_voice_seconds')),
           ],
         ),
       ),

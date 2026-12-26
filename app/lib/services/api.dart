@@ -96,7 +96,36 @@ class Api {
       // uploaded files live in memory in demo mode and are served as data: URIs
       return DemoServer.instance.fileUri(r.collectionName, r.id, filename) ?? Uri();
     }
-    return pb.files.getURL(r, filename, thumb: thumb);
+    return pb.files.getURL(r, filename, thumb: thumb, token: _isPrivate(r, filename) ? _fileToken : null);
+  }
+
+  // ---- private files (results, voice notes, chat attachments, letterheads)
+  // The server only hands them out with a short-lived token of somebody who may see the record.
+
+  static String? _fileToken;
+  static DateTime _fileTokenAt = DateTime(2000);
+
+  static bool _isPrivate(RecordModel r, String filename) =>
+      r.collectionName == 'orders' ||
+      r.collectionName == 'messages' ||
+      (r.collectionName == 'users' && filename == r.getStringValue('letterhead'));
+
+  /// Gets a new file token when the current one is getting old (the server's lasts 30 minutes).
+  /// Call before showing or opening a private file.
+  static Future<void> ensureFileToken() async {
+    if (isDemo || !pb.authStore.isValid) return;
+    if (_fileToken != null && DateTime.now().difference(_fileTokenAt) < const Duration(minutes: 10)) return;
+    try {
+      _fileToken = await pb.files.getToken();
+      _fileTokenAt = DateTime.now();
+    } catch (_) {
+      // offline: the old token (if any) stays; the file simply does not load until reconnected
+    }
+  }
+
+  static void forgetFileToken() {
+    _fileToken = null;
+    _fileTokenAt = DateTime(2000);
   }
 
   static Future<List<int>> download(Uri url) async {
@@ -110,9 +139,12 @@ class Api {
   // Clinics: mobile + password. An SMS code is needed only to sign up or to reset a forgotten
   // password ([SmsPurpose]). The lab admin uses the admin ID + password.
 
-  static Future<void> signIn(String identity, String password) => pb.collection('users').authWithPassword(identity, password);
+  static Future<void> signIn(String identity, String password) async {
+    forgetFileToken();
+    await pb.collection('users').authWithPassword(identity, password);
+  }
 
-  /// Sends a 4-digit code by SMS.
+  /// Sends a 5-digit code by SMS.
   static Future<void> requestCode(String mobile, SmsPurpose purpose) =>
       pb.send('/api/melopet/auth/request-code', method: 'POST', body: {'mobile': mobile, 'purpose': purpose.name});
 

@@ -5,9 +5,11 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart' show XFile;
+import 'package:pocketbase/pocketbase.dart' show RecordModel;
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 
+import '../services/api.dart';
 import '../theme.dart';
 import '../utils/format.dart';
 import 'form_bits.dart';
@@ -118,10 +120,7 @@ class _VoiceRecorderFieldState extends State<VoiceRecorderField> {
         child: Row(
           children: [
             Expanded(
-              child: VoicePlayer(
-                source: v.localPath != null ? DeviceFileSource(v.localPath!) : BytesSource(v.file.bytes),
-                seconds: v.seconds,
-              ),
+              child: VoicePlayer.file(v.localPath != null ? DeviceFileSource(v.localPath!) : BytesSource(v.file.bytes), seconds: v.seconds),
             ),
             IconButton(
               tooltip: 'حذف و ضبط دوباره',
@@ -189,13 +188,24 @@ class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
 
 /// Compact play/pause + progress for a voice note (URL, file or bytes).
 class VoicePlayer extends StatefulWidget {
-  final Source source;
+  /// Asked when playback starts, so that the address of a private file is current.
+  final Future<Source> Function() source;
   final int seconds;
   final Color? color;
   const VoicePlayer({super.key, required this.source, this.seconds = 0, this.color});
 
-  factory VoicePlayer.url(String url, {int seconds = 0, Color? color}) =>
-      VoicePlayer(source: UrlSource(url), seconds: seconds, color: color);
+  factory VoicePlayer.file(Source source, {int seconds = 0, Color? color}) =>
+      VoicePlayer(source: () async => source, seconds: seconds, color: color);
+
+  /// A voice note stored on the server (file [name] of record [r]).
+  factory VoicePlayer.record(RecordModel r, String name, {int seconds = 0, Color? color}) => VoicePlayer(
+    source: () async {
+      await Api.ensureFileToken();
+      return UrlSource(Api.fileUrlByName(r, name).toString());
+    },
+    seconds: seconds,
+    color: color,
+  );
 
   @override
   State<VoicePlayer> createState() => _VoicePlayerState();
@@ -235,7 +245,7 @@ class _VoicePlayerState extends State<VoicePlayer> {
         await _p.resume();
       } else {
         setState(() => _loading = true);
-        await _p.play(widget.source);
+        await _p.play(await widget.source());
       }
     } catch (e) {
       if (mounted) toast(context, 'پخش فایل صوتی ممکن نشد', error: true);

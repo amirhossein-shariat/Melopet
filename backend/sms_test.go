@@ -83,7 +83,7 @@ func TestMisconfigurationIsReported(t *testing.T) {
 }
 
 func TestSendCapsPerMobileAndWindow(t *testing.T) {
-	smsSent = newSlidingWindow(time.Hour)
+	smsSent, smsToday, otpWrong = newSlidingWindow(time.Hour), newSlidingWindow(24*time.Hour), newSlidingWindow(24*time.Hour)
 	for i := 0; i < smsPerMobilePerHour; i++ {
 		if !allowSMS("09120000001") {
 			t.Fatalf("send %d should be allowed", i+1)

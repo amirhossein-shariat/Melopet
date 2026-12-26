@@ -15,6 +15,7 @@ import '../../theme.dart';
 import '../../utils/format.dart';
 import '../../widgets/form_bits.dart';
 import '../../widgets/glass.dart';
+import '../../widgets/open_file.dart';
 import '../../widgets/logo.dart';
 import '../../widgets/voice.dart';
 
@@ -74,6 +75,7 @@ class _ChatScreenState extends State<ChatScreen> {
       _error = null;
     });
     try {
+      await Api.ensureFileToken();
       final conv = RecordModel.fromJson(
         Map<String, dynamic>.from(
           await Api.pb.send('/api/melopet/chat/conversation', query: {if (_admin) 'clinic': widget.clinicId}) as Map,
@@ -393,7 +395,7 @@ class _ChatScreenState extends State<ChatScreen> {
               title: const Text('دانلود / باز کردن فایل'),
               onTap: () {
                 Navigator.pop(c);
-                launchUrl(Api.fileUrl(m, 'file'), mode: LaunchMode.externalApplication);
+                openRecordFile(m, m.getStringValue('file'));
               },
             ),
           ListTile(
@@ -649,7 +651,7 @@ class _Bubble extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.end,
         mainAxisSize: MainAxisSize.min,
         children: [
-          SizedBox(width: 230, child: VoicePlayer.url(Api.fileUrl(msg, 'file').toString())),
+          SizedBox(width: 230, child: VoicePlayer.record(msg, msg.getStringValue('file'))),
           Padding(padding: const EdgeInsets.only(top: 2), child: meta),
         ],
       );
@@ -661,7 +663,7 @@ class _Bubble extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           GestureDetector(
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => _ImageViewer(full))),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => _ImageViewer(msg, full))),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(14),
               child: ConstrainedBox(
@@ -687,7 +689,7 @@ class _Bubble extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           InkWell(
-            onTap: () => launchUrl(Api.fileUrl(msg, 'file'), mode: LaunchMode.externalApplication),
+            onTap: () => openRecordFile(msg, msg.getStringValue('file')),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -772,18 +774,16 @@ class _Bubble extends StatelessWidget {
 }
 
 class _ImageViewer extends StatelessWidget {
+  final RecordModel message;
   final String url;
-  const _ImageViewer(this.url);
+  const _ImageViewer(this.message, this.url);
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: Colors.black,
     appBar: AppBar(
       foregroundColor: Colors.white,
       actions: [
-        IconButton(
-          icon: const Icon(Icons.download_rounded),
-          onPressed: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
-        ),
+        IconButton(icon: const Icon(Icons.download_rounded), onPressed: () => openRecordFile(message, message.getStringValue('file'))),
       ],
     ),
     body: Center(
