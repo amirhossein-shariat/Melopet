@@ -33,7 +33,7 @@ MELOPET_SUPERUSER_PASSWORD=<رمز قوی دیگر، حداقل ۱۰ کاراک�
 ## ۳. فرستادن سرور
 **راه ساده، از گیت‌هاب (بدون نصب چیزی):** در لیارا یک API Token بسازید، در GitHub ← Settings ← Secrets and variables ← Actions با نام
 `LIARA_API_TOKEN` ذخیره کنید، و Actions ← **Deploy server to Liara** ← Run workflow را بزنید. این راه برنامه‌ای با نام `melopet-api`
-را هدف می‌گیرد. (دکمه‌ی Run workflow وقتی دیده می‌شود که فایل workflow روی شاخه‌ی اصلی مخزن باشد.)
+را هدف می‌گیرد.
 
 **یا از کامپیوتر خودتان:**
 1. [Node.js](https://nodejs.org) نسخه‌ی LTS را نصب کنید.
