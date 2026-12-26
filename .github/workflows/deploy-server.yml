@@ -1,0 +1,47 @@
+# Builds the server here and sends it to Liara. Run by hand:
+# Actions -> Deploy server to Liara -> Run workflow.
+# Needs one repository secret: LIARA_API_TOKEN.
+name: Deploy server to Liara
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-server
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Test
+        working-directory: backend
+        run: go test ./...
+      - name: Build package
+        working-directory: backend
+        run: |
+          mkdir -p /tmp/liara
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o /tmp/liara/melopet-server .
+          cp ../deploy/liara/Dockerfile /tmp/liara/
+          sed 's/CHANGE-TO-YOUR-APP-NAME/melopet-api/' ../deploy/liara/liara.json > /tmp/liara/liara.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Deploy
+        env:
+          LIARA_API_TOKEN: ${{ secrets.LIARA_API_TOKEN }}
+        run: |
+          if [ -z "$LIARA_API_TOKEN" ]; then
+            echo "::error::Repository secret LIARA_API_TOKEN is not set"; exit 1
+          fi
+          npm install -g @liara/cli@9.7.0
+          liara deploy --path /tmp/liara --app melopet-api --platform docker --port 8090 \
+            --build-location iran --no-app-logs --api-token "$LIARA_API_TOKEN"
