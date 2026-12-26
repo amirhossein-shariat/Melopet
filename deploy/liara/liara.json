@@ -1,0 +1,8 @@
+{
+  "app": "CHANGE-TO-YOUR-APP-NAME",
+  "platform": "docker",
+  "port": 8090,
+  "disks": [
+    { "name": "data", "mountTo": "/app/pb_data" }
+  ]
+}

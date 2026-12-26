@@ -1,9 +1,11 @@
 package migrations
 
 import (
+	"log"
 	"os"
 
 	"github.com/pocketbase/pocketbase/core"
+	"github.com/pocketbase/pocketbase/tools/security"
 )
 
 type ref map[string][2]float64
@@ -117,7 +119,9 @@ func init() {
 		}
 		pass := os.Getenv("MELOPET_ADMIN_PASSWORD")
 		if pass == "" {
-			pass = "melopet-admin-1234"
+			// no built-in password: the source code is public, so a fixed one would let anybody in
+			pass = security.RandomString(16)
+			log.Printf("MELOPET_ADMIN_PASSWORD was not set. Generated admin password (shown only once, change it after login): %s", pass)
 		}
 		admin := core.NewRecord(users)
 		admin.Set("mobile", mobile)

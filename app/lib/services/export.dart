@@ -155,7 +155,13 @@ class Export {
         ],
       ),
     );
-    return doc.save();
+    try {
+      return await doc.save();
+    } catch (_) {
+      // a damaged letterhead image only fails here, when it is decoded: use the Melopet header instead
+      if (img == null) rethrow;
+      return resultPdf(order: order, clinic: clinic, labName: labName, technicalManager: technicalManager);
+    }
   }
 
   static pw.Widget _defaultHeader(String labName, pw.Context ctx) {

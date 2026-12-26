@@ -25,10 +25,9 @@ import (
 // A new clinic account can only be created with the `proof` from a verified code
 // (see the users create hook), so nobody can register a mobile number they don't own.
 //
-// TEST MODE: no SMS provider is wired yet, so while MELOPET_SMS_TEST_MODE is not "false"
-// the code is the fixed MELOPET_SMS_TEST_CODE (default "1111") and NO SMS IS SENT.
-// Anyone who knows a clinic's mobile number can then sign in as that clinic, so turn test
-// mode off (and connect a provider in sendSMS) before real use.
+// TEST MODE: while no SMS panel is configured (see sms.go) the code is the fixed
+// MELOPET_SMS_TEST_CODE (default "1111") and NO SMS IS SENT. Anyone who knows a clinic's mobile
+// number can then sign in as that clinic, so configure a panel before real use.
 //
 // Lab admins never sign in with codes: they use their admin ID + password.
 
@@ -55,12 +54,16 @@ var (
 	signupType = "signup"
 )
 
+// smsTestMode: MELOPET_SMS_TEST_MODE decides when set; otherwise test mode is on exactly as
+// long as no SMS panel is configured.
 func smsTestMode() bool {
-	v := strings.ToLower(os.Getenv("MELOPET_SMS_TEST_MODE"))
-	if v == "" {
-		return true // no provider configured yet
+	switch strings.ToLower(os.Getenv("MELOPET_SMS_TEST_MODE")) {
+	case "":
+		return !loadSMSConfig().configured()
+	case "false", "0":
+		return false
 	}
-	return v != "false" && v != "0"
+	return true
 }
 
 func smsTestCode() string {
@@ -68,11 +71,6 @@ func smsTestCode() string {
 		return c
 	}
 	return "1111"
-}
-
-// sendSMS delivers the code. Plug your SMS panel in here (Kavenegar, Melipayamak, ...).
-func sendSMS(mobile, code string) error {
-	return errSMSNotConfigured
 }
 
 type smsError string
@@ -100,8 +98,9 @@ func verifyProof(token, mobile string) bool {
 
 func registerAuthRoutes(se *core.ServeEvent) {
 	if smsTestMode() {
-		se.App.Logger().Warn("SMS TEST MODE is ON: login code is fixed and no SMS is sent. Set MELOPET_SMS_TEST_MODE=false before real use.",
-			"code", smsTestCode())
+		se.App.Logger().Warn("SMS TEST MODE is ON: login code is fixed and no SMS is sent. Configure an SMS panel (MELOPET_SMS_PROVIDER) before real use.")
+	} else if err := loadSMSConfig().check(); err != nil {
+		se.App.Logger().Error("SMS panel is misconfigured: clinics cannot sign in", "error", err.Error())
 	}
 	g := se.Router.Group("/api/melopet/auth")
 
@@ -117,22 +116,35 @@ func registerAuthRoutes(se *core.ServeEvent) {
 			return e.BadRequestError("شماره موبایل معتبر نیست", nil)
 		}
 
-		otpMu.Lock()
-		defer otpMu.Unlock()
-		if old, ok := otpStore[mobile]; ok && time.Since(old.sentAt) < otpResendAfter && time.Now().Before(old.expires) {
-			return e.TooManyRequestsError("کمی صبر کنید و دوباره تلاش کنید", nil)
-		}
-
 		test := smsTestMode()
 		code := smsTestCode()
 		if !test {
 			code = security.RandomStringWithAlphabet(4, "0123456789")
-			if err := sendSMS(mobile, code); err != nil {
-				e.App.Logger().Error("sms", "error", err)
-				return e.Error(http.StatusNotImplemented, "ارسال پیامک هنوز فعال نشده است", err)
-			}
+		}
+
+		otpMu.Lock()
+		old, had := otpStore[mobile]
+		if had && time.Since(old.sentAt) < otpResendAfter && time.Now().Before(old.expires) {
+			otpMu.Unlock()
+			return e.TooManyRequestsError("کمی صبر کنید و دوباره تلاش کنید", nil)
+		}
+		if !test && !allowSMS(mobile) {
+			otpMu.Unlock()
+			return e.TooManyRequestsError("تعداد درخواست کد زیاد است؛ یک ساعت دیگر تلاش کنید", nil)
 		}
 		otpStore[mobile] = &otpEntry{code: code, expires: time.Now().Add(otpTTL), sentAt: time.Now()}
+		otpMu.Unlock()
+
+		// the panel is called without holding the lock: a slow panel must not block other logins
+		if !test {
+			if err := sendSMS(mobile, code); err != nil {
+				e.App.Logger().Error("sms", "error", err.Error())
+				otpMu.Lock()
+				delete(otpStore, mobile)
+				otpMu.Unlock()
+				return e.Error(http.StatusBadGateway, "ارسال پیامک ناموفق بود؛ کمی بعد دوباره تلاش کنید", nil)
+			}
+		}
 		return e.JSON(http.StatusOK, map[string]any{"sent": true, "test_mode": test, "ttl": int(otpTTL.Seconds())})
 	})
 

@@ -15,7 +15,7 @@ import 'register_screen.dart';
 class CodeScreen extends StatefulWidget {
   final String mobile;
 
-  /// Server is in test mode: the code is fixed (1111) and no SMS is sent.
+  /// Server is in test mode: the code is fixed and no SMS is sent.
   final bool testMode;
   const CodeScreen({super.key, required this.mobile, required this.testMode});
 
@@ -130,14 +130,16 @@ class _CodeScreenState extends State<CodeScreen> {
                       margin: const EdgeInsets.only(bottom: 18),
                       tint: MP.warning.withValues(alpha: .18),
                       padding: const EdgeInsets.all(12),
-                      child: const Row(
+                      child: Row(
                         children: [
-                          Icon(Icons.science_rounded, color: MP.warning),
-                          SizedBox(width: 10),
+                          const Icon(Icons.science_rounded, color: MP.warning),
+                          const SizedBox(width: 10),
                           Expanded(
                             child: Text(
-                              'حالت آزمایشی: پنل پیامک هنوز فعال نیست و پیامکی ارسال نمی‌شود.\nکد ورود را ۱۱۱۱ وارد کنید.',
-                              style: TextStyle(fontSize: 12.5, height: 1.7, fontWeight: FontWeight.w600),
+                              'حالت آزمایشی: پنل پیامک هنوز فعال نیست و پیامکی ارسال نمی‌شود.\n'
+                              // only the built-in demo has a known code; a real server's test code is private
+                              '${Api.isDemo ? 'کد ورود را ۱۱۱۱ وارد کنید.' : 'کد آزمایشی را از مدیر آزمایشگاه بگیرید.'}',
+                              style: const TextStyle(fontSize: 12.5, height: 1.7, fontWeight: FontWeight.w600),
                             ),
                           ),
                         ],

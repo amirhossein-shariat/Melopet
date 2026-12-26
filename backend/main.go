@@ -24,10 +24,14 @@ func main() {
 	})
 
 	registerHooks(app)
+	registerSecurity(app)
 
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
 		registerAuthRoutes(se)
 		registerRoutes(se)
+		if err := ensureSuperuser(se.App); err != nil {
+			se.App.Logger().Error("superuser from env", "error", err.Error())
+		}
 		return se.Next()
 	})
 

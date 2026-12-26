@@ -29,6 +29,7 @@ jobs:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
       - run: go vet ./...
+      - run: go test ./...
       - name: Build server binaries
         run: |
           mkdir -p dist
@@ -40,6 +41,13 @@ jobs:
           ./dist/melopet-server-linux-amd64 serve --http=127.0.0.1:8090 --dir=/tmp/pb &
           for i in $(seq 1 20); do curl -fs 127.0.0.1:8090/api/health && break; sleep 1; done
           curl -fs 127.0.0.1:8090/api/collections/settings/records | grep -q "ملوپت"
+      - name: Package for Liara (ready to `liara deploy`, nothing is compiled on the host)
+        run: |
+          mkdir -p /tmp/melopet-liara
+          cp ../deploy/liara/Dockerfile ../deploy/liara/liara.json /tmp/melopet-liara/
+          cp dist/melopet-server-linux-amd64 /tmp/melopet-liara/melopet-server
+          (cd /tmp && zip -qr melopet-liara.zip melopet-liara)
+          cp /tmp/melopet-liara.zip dist/
       - uses: actions/upload-artifact@v4
         with:
           name: melopet-server

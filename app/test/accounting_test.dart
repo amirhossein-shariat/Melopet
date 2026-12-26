@@ -93,10 +93,16 @@ void main() {
     test('clinic files a pending payment; only the lab confirms it', () async {
       final clinic = client();
       await clinic.collection('users').authWithPassword('09121111111', 'demo1234');
+      // neither for another clinic nor already "confirmed"
+      for (final bad in [
+        {'clinic': 'democlinic0002', 'amount': 123000},
+        {'clinic': 'democlinic0001', 'amount': 123000, 'status': 'confirmed'},
+      ]) {
+        await expectLater(clinic.collection('payments').create(body: bad), throwsA(isA<ClientException>()));
+      }
       final created = await clinic
           .collection('payments')
-          .create(body: {'clinic': 'democlinic0002', 'amount': 123000, 'status': 'confirmed', 'tracking_no': '1234'});
-      // forced to the caller's own account and to "pending", whatever the body says
+          .create(body: {'clinic': 'democlinic0001', 'amount': 123000, 'tracking_no': '1234'});
       expect(created.getStringValue('clinic'), 'democlinic0001');
       expect(created.getStringValue('status'), 'pending');
       expect(() => clinic.collection('payments').update(created.id, body: {'status': 'confirmed'}), throwsA(isA<ClientException>()));
@@ -118,8 +124,8 @@ void main() {
     test('the lab is told about a new pending payment; zero amounts are rejected', () async {
       final clinic = client();
       await clinic.collection('users').authWithPassword('09121111111', 'demo1234');
-      await clinic.collection('payments').create(body: {'amount': 5000});
-      expect(() => clinic.collection('payments').create(body: {'amount': 0}), throwsA(isA<ClientException>()));
+      await clinic.collection('payments').create(body: {'clinic': 'democlinic0001', 'amount': 5000});
+      expect(() => clinic.collection('payments').create(body: {'clinic': 'democlinic0001', 'amount': 0}), throwsA(isA<ClientException>()));
       final admin = client();
       await admin.collection('users').authWithPassword('melopet', 'melopet-admin-1234');
       final notes = await admin.collection('notifications').getFullList();

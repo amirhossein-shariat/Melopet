@@ -601,7 +601,8 @@ class DemoServer {
       if (_isAdmin(me)) {
         data['status'] = _s(data, 'status').isEmpty ? 'confirmed' : data['status'];
       } else {
-        data['clinic'] = me!['id'];
+        // same rule as the real server: only for yourself, and you cannot set the status
+        if (_s(data, 'clinic') != me!['id'] || data.containsKey('status')) throw _Err(400, 'Failed to create record.');
         data['status'] = 'pending';
       }
       if (_s(data, 'paid_at').isEmpty) data['paid_at'] = ts();
@@ -685,7 +686,7 @@ class DemoServer {
 
     if (c == 'users') {
       if (!admin) {
-        for (final k in ['role', 'approved', 'username']) {
+        for (final k in ['role', 'approved', 'username', 'mobile']) {
           if (data.containsKey(k)) throw _Err(404, 'The requested resource wasn\'t found.');
         }
       }
