@@ -54,12 +54,14 @@ class _ResultEntryScreenState extends State<ResultEntryScreen> {
       for (final e in existing) {
         if (!list.any((x) => x.test == e.test)) list.add(e);
       }
+      if (!mounted) return;
       setState(() {
         _results = list;
         _loading = false;
       });
     } catch (e) {
-      if (mounted) toast(context, Api.error(e), error: true);
+      if (!mounted) return;
+      toast(context, Api.error(e), error: true);
       setState(() => _loading = false);
     }
   }

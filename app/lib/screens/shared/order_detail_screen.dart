@@ -37,7 +37,11 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   void initState() {
     super.initState();
     _load();
-    Api.pb.collection('orders').subscribe(widget.orderId, (_) => _load()).then((u) => _unsub = u).catchError((_) => () async {});
+    Api.pb
+        .collection('orders')
+        .subscribe(widget.orderId, (_) => _load())
+        .then((u) => mounted ? _unsub = u : u())
+        .catchError((_) => () async {});
   }
 
   @override

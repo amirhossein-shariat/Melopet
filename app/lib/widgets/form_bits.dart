@@ -1,7 +1,6 @@
-import 'dart:typed_data';
-
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
 import '../utils/format.dart';
@@ -19,6 +18,7 @@ class Field extends StatelessWidget {
   final int maxLines;
   final String? Function(String)? validator;
   final bool obscure;
+  final int? maxLength;
 
   const Field(
     this.controller,
@@ -32,6 +32,7 @@ class Field extends StatelessWidget {
     this.maxLines = 1,
     this.validator,
     this.obscure = false,
+    this.maxLength,
   });
 
   @override
@@ -43,6 +44,7 @@ class Field extends StatelessWidget {
         keyboardType: keyboard,
         maxLines: maxLines,
         obscureText: obscure,
+        inputFormatters: maxLength == null ? null : [LengthLimitingTextInputFormatter(maxLength)],
         textDirection: ltr ? TextDirection.ltr : null,
         decoration: InputDecoration(
           labelText: required ? '$label *' : label,

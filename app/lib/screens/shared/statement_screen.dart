@@ -39,7 +39,7 @@ class _StatementScreenState extends State<StatementScreen> {
   void initState() {
     super.initState();
     _load();
-    Api.pb.collection('payments').subscribe('*', (_) => _load()).then((u) => _unsub = u).catchError((_) => () async {});
+    Api.pb.collection('payments').subscribe('*', (_) => _load()).then((u) => mounted ? _unsub = u : u()).catchError((_) => () async {});
   }
 
   @override

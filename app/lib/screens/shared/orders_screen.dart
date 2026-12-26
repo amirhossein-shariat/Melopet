@@ -26,6 +26,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
   int _page = 1;
   bool _more = true;
   bool _loading = false;
+  int _generation = 0; // bumped by every reload; answers for an older one are dropped
   UnsubscribeFunc? _unsub;
   final _scroll = ScrollController();
 
@@ -37,7 +38,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
     _scroll.addListener(() {
       if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 300) _fetch();
     });
-    Api.pb.collection('orders').subscribe('*', (_) => _reload()).then((u) => _unsub = u).catchError((_) => () async {});
+    Api.pb.collection('orders').subscribe('*', (_) => _reload()).then((u) => mounted ? _unsub = u : u()).catchError((_) => () async {});
   }
 
   @override
@@ -59,13 +60,14 @@ class _OrdersScreenState extends State<OrdersScreen> {
         parts.add('status = "$_filter"');
     }
     if (_q.isNotEmpty) {
-      final q = _q.replaceAll('"', '');
-      parts.add('(code ~ "$q" || pet_name ~ "$q" || owner_name ~ "$q" || clinic.clinic_name ~ "$q")');
+      // the typed text is bound as a value, so quotes or backslashes cannot break the query
+      parts.add(Api.pb.filter('(code ~ {:q} || pet_name ~ {:q} || owner_name ~ {:q} || clinic.clinic_name ~ {:q})', {'q': _q}));
     }
     return parts.join(' && ');
   }
 
   Future<void> _reload() async {
+    _generation++;
     _page = 1;
     _more = true;
     _items.clear();
@@ -75,17 +77,19 @@ class _OrdersScreenState extends State<OrdersScreen> {
   Future<void> _fetch({bool force = false}) async {
     if ((_loading && !force) || !_more) return;
     _loading = true;
+    final generation = _generation;
     try {
       final r = await Api.pb
           .collection('orders')
           .getList(page: _page, perPage: 30, sort: '-created', filter: _filterExpr, expand: 'clinic');
+      if (generation != _generation) return;
       _page++;
       _more = r.page < r.totalPages;
       if (mounted) setState(() => _items.addAll(r.items));
     } catch (e) {
       if (mounted) toast(context, Api.error(e), error: true);
     } finally {
-      _loading = false;
+      if (generation == _generation) _loading = false;
       if (mounted) setState(() {});
     }
   }

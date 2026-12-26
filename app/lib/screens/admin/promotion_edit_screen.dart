@@ -71,8 +71,12 @@ class _PromotionEditScreenState extends State<PromotionEditScreen> {
 
   Future<void> _delete() async {
     if (!await confirm(context, 'حذف پیشنهاد', 'این پیشنهاد حذف شود؟', ok: 'حذف')) return;
-    await Api.pb.collection('promotions').delete(p!.id);
-    if (mounted) Navigator.pop(context, true);
+    try {
+      await Api.pb.collection('promotions').delete(p!.id);
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) toast(context, Api.error(e), error: true);
+    }
   }
 
   @override
@@ -85,8 +89,8 @@ class _PromotionEditScreenState extends State<PromotionEditScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            Field(title, 'عنوان', required: true, hint: 'مثلا: ۲۰٪ تخفیف پنل بیوشیمی'),
-            Field(body, 'توضیحات', maxLines: 4),
+            Field(title, 'عنوان', required: true, maxLength: 200, hint: 'مثلا: ۲۰٪ تخفیف پنل بیوشیمی'),
+            Field(body, 'توضیحات', maxLines: 4, maxLength: 2000),
             Row(
               children: [
                 Expanded(child: Field(discount, 'درصد تخفیف', keyboard: TextInputType.number)),
@@ -97,12 +101,13 @@ class _PromotionEditScreenState extends State<PromotionEditScreen> {
             Glass(
               margin: const EdgeInsets.only(bottom: 12),
               onTap: () async {
-                final d = await showDatePicker(
-                  context: context,
-                  firstDate: DateTime.now(),
-                  lastDate: DateTime.now().add(const Duration(days: 365)),
-                  initialDate: until ?? DateTime.now().add(const Duration(days: 7)),
-                );
+                final now = DateTime.now();
+                final last = now.add(const Duration(days: 365));
+                // an expired (or far away) date must be brought into the calendar's range
+                var initial = until ?? now.add(const Duration(days: 7));
+                if (initial.isBefore(now)) initial = now;
+                if (initial.isAfter(last)) initial = last;
+                final d = await showDatePicker(context: context, firstDate: now, lastDate: last, initialDate: initial);
                 if (d != null) setState(() => until = DateTime(d.year, d.month, d.day, 23, 59));
               },
               child: Row(

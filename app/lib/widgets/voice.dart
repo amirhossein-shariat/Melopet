@@ -58,6 +58,7 @@ class _VoiceRecorderFieldState extends State<VoiceRecorderField> {
     final dir = await getTemporaryDirectory();
     final path = '${dir.path}/history_${DateTime.now().millisecondsSinceEpoch}.m4a';
     await _rec.start(const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 64000, sampleRate: 44100, numChannels: 1), path: path);
+    if (!mounted) return;
     setState(() {
       _recording = true;
       _elapsed = 0;
@@ -71,9 +72,11 @@ class _VoiceRecorderFieldState extends State<VoiceRecorderField> {
   Future<void> _stop() async {
     _timer?.cancel();
     final path = await _rec.stop();
+    if (!mounted) return;
     setState(() => _recording = false);
     if (path == null || _elapsed < 1) return;
     final bytes = await XFile(path).readAsBytes();
+    if (!mounted) return;
     widget.onChanged(VoiceClip(PickedBytes('history.m4a', bytes), _elapsed, localPath: path));
   }
 

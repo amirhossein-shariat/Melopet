@@ -26,7 +26,11 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
   void initState() {
     super.initState();
     _load();
-    Api.pb.collection('conversations').subscribe('*', (_) => _load()).then((u) => _unsub = u).catchError((_) => () async {});
+    Api.pb
+        .collection('conversations')
+        .subscribe('*', (_) => _load())
+        .then((u) => mounted ? _unsub = u : u())
+        .catchError((_) => () async {});
   }
 
   @override
@@ -123,7 +127,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                                       : null,
                                   child: clinic == null || clinic.getStringValue('logo').isEmpty
                                       ? Text(
-                                          name.characters.first,
+                                          name.isEmpty ? '?' : name.characters.first,
                                           style: const TextStyle(fontWeight: FontWeight.w900, color: MP.plum),
                                         )
                                       : null,

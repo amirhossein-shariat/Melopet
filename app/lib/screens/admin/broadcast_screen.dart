@@ -46,8 +46,8 @@ class _BroadcastScreenState extends State<BroadcastScreen> {
           children: [
             const Glass(child: Text('این پیام به صورت نوتیفیکیشن برای همه کلینیک‌ها و بیمارستان‌های همکار ارسال می‌شود.')),
             const SizedBox(height: 14),
-            Field(title, 'عنوان', required: true, hint: 'مثلا: ساعات کاری ایام تعطیلات'),
-            Field(body, 'متن پیام', maxLines: 5, required: true),
+            Field(title, 'عنوان', required: true, maxLength: 200, hint: 'مثلا: ساعات کاری ایام تعطیلات'),
+            Field(body, 'متن پیام', maxLines: 5, required: true, maxLength: 2000),
             GradientButton(label: 'ارسال برای همه', icon: Icons.campaign_rounded, loading: _sending, onPressed: _send),
           ],
         ),

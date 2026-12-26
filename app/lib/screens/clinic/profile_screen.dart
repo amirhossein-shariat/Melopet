@@ -410,9 +410,13 @@ class _LetterheadScreenState extends State<LetterheadScreen> {
   }
 
   Future<void> _remove() async {
-    await Api.pb.collection('users').update(me.id, body: {'letterhead': null});
-    if (mounted) await context.read<AppState>().reloadMe();
-    setState(() {});
+    try {
+      await Api.pb.collection('users').update(me.id, body: {'letterhead': null});
+      if (mounted) await context.read<AppState>().reloadMe();
+      if (mounted) setState(() {});
+    } catch (e) {
+      if (mounted) toast(context, Api.error(e), error: true);
+    }
   }
 
   Future<void> _preview() async {
@@ -448,8 +452,12 @@ class _LetterheadScreenState extends State<LetterheadScreen> {
       },
     });
     if (!mounted) return;
-    final bytes = await Export.resultPdfFor(sample, Api.me, settings: context.read<AppState>().settings);
-    await Export.printPdf(bytes, 'preview.pdf');
+    try {
+      final bytes = await Export.resultPdfFor(sample, Api.me, settings: context.read<AppState>().settings);
+      await Export.printPdf(bytes, 'preview.pdf');
+    } catch (e) {
+      if (mounted) toast(context, 'ساخت پیش‌نمایش انجام نشد: ${Api.error(e)}', error: true);
+    }
   }
 
   @override

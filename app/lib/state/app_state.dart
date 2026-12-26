@@ -46,6 +46,25 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// Called when the app comes back to the screen: refreshes the account, and signs out when the
+  /// server no longer accepts this sign-in (password changed elsewhere, or it expired).
+  Future<void> checkSession() async {
+    if (!loggedIn) return;
+    try {
+      await Api.refreshMe();
+    } on ClientException catch (e) {
+      if (e.statusCode == 401 || e.statusCode == 403 || e.statusCode == 404) {
+        await logout();
+        return;
+      }
+    } catch (_) {
+      return; // offline: keep the session
+    }
+    await Api.ensureFileToken();
+    await refreshCounters();
+    notifyListeners();
+  }
+
   Future<void> loadSettings() async {
     try {
       final list = await Api.pb.collection('settings').getList(perPage: 1);
@@ -63,8 +82,14 @@ class AppState extends ChangeNotifier {
     // keep a fresh token for private files while the app is open
     await Api.ensureFileToken();
     if (!Api.isDemo) _fileTokenTimer ??= Timer.periodic(const Duration(minutes: 5), (_) => Api.ensureFileToken());
-    _resume ??= AppLifecycleListener(onResume: () => Api.ensureFileToken().then((_) => notifyListeners()));
-    await Notifications.instance.startForUser(onNew: (_) => refreshCounters());
+    _resume ??= AppLifecycleListener(onResume: checkSession);
+    await Notifications.instance.startForUser(
+      onNew: (_) {
+        // e.g. "your account was approved": show the new state right away
+        reloadMe();
+        refreshCounters();
+      },
+    );
     await refreshCounters();
   }
 

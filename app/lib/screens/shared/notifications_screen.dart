@@ -20,11 +20,13 @@ class NotificationsScreen extends StatefulWidget {
 class _NotificationsScreenState extends State<NotificationsScreen> {
   List<RecordModel>? _items;
   String? _error;
-  late final String _seen = Api.prefs.getString('notif_seen') ?? '';
+  // read before the list is marked as seen, otherwise nothing would ever look new
+  late final String _seen;
 
   @override
   void initState() {
     super.initState();
+    _seen = Api.prefs.getString('notif_seen') ?? '';
     _load();
   }
 
@@ -55,11 +57,17 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         if (ref.isNotEmpty) Navigator.push(context, MaterialPageRoute(builder: (_) => OrderDetailScreen(orderId: ref)));
       case 'chat':
         if (Api.isAdmin) {
-          Api.pb.collection('conversations').getOne(ref).then((c) {
-            if (mounted) {
-              Navigator.push(context, MaterialPageRoute(builder: (_) => ChatScreen(clinicId: c.getStringValue('clinic'))));
-            }
-          });
+          Api.pb
+              .collection('conversations')
+              .getOne(ref)
+              .then((c) {
+                if (mounted) {
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => ChatScreen(clinicId: c.getStringValue('clinic'))));
+                }
+              })
+              .catchError((Object e) {
+                if (mounted) toast(context, Api.error(e), error: true);
+              });
         } else {
           Navigator.push(context, MaterialPageRoute(builder: (_) => const ChatScreen()));
         }

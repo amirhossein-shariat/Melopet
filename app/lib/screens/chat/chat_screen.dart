@@ -90,7 +90,9 @@ class _ChatScreenState extends State<ChatScreen> {
         ..clear()
         ..addAll(page.items);
       _hasOlder = page.totalPages > 1;
-      _unsubMsgs = await Api.pb.collection('messages').subscribe('*', (e) {
+      if (!mounted) return;
+      final unsubMsgs = await Api.pb.collection('messages').subscribe('*', (e) {
+        if (!mounted) return;
         final r = e.record;
         if (r == null || r.getStringValue('conversation') != conv.id || e.action != 'create') return;
         if (_msgs.any((m) => m.id == r.id)) return;
@@ -98,9 +100,16 @@ class _ChatScreenState extends State<ChatScreen> {
         setState(() => _msgs.insert(0, r));
         _markRead();
       }, filter: 'conversation = "${conv.id}"');
-      _unsubConv = await Api.pb.collection('conversations').subscribe(conv.id, (e) {
+      final unsubConv = await Api.pb.collection('conversations').subscribe(conv.id, (e) {
         if (e.record != null && mounted) setState(() => _conv = e.record);
       });
+      if (!mounted) {
+        unsubMsgs();
+        unsubConv();
+        return;
+      }
+      _unsubMsgs = unsubMsgs;
+      _unsubConv = unsubConv;
       setState(() => _loading = false);
       _markRead();
     } catch (e) {
@@ -170,6 +179,7 @@ class _ChatScreenState extends State<ChatScreen> {
             files: file != null ? [file.toMultipart('file')] : [],
             expand: 'reply_to',
           );
+      if (!mounted) return;
       _input.clear();
       setState(() {
         _replyTo = null;
@@ -461,6 +471,7 @@ class _ChatScreenState extends State<ChatScreen> {
                       Expanded(
                         child: TextField(
                           controller: _input,
+                          inputFormatters: [LengthLimitingTextInputFormatter(5000)],
                           minLines: 1,
                           maxLines: 6,
                           textInputAction: TextInputAction.newline,

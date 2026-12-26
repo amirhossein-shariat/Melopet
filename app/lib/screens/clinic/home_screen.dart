@@ -32,7 +32,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _load();
-    Api.pb.collection('orders').subscribe('*', (_) => _load()).then((u) => _unsub = u).catchError((_) => () async {});
+    Api.pb.collection('orders').subscribe('*', (_) => _load()).then((u) => mounted ? _unsub = u : u()).catchError((_) => () async {});
   }
 
   @override

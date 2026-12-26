@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../services/api.dart';
@@ -348,8 +349,8 @@ class _CourierRequestScreenState extends State<CourierRequestScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Field(owner, 'نام صاحب حیوان', icon: Icons.person_rounded, required: true),
-                Field(pet, 'نام حیوان', icon: Icons.pets_rounded, required: true),
+                Field(owner, 'نام صاحب حیوان', icon: Icons.person_rounded, required: true, maxLength: 100),
+                Field(pet, 'نام حیوان', icon: Icons.pets_rounded, required: true, maxLength: 100),
                 Text(
                   key: _speciesKey,
                   'نوع حیوان *',
@@ -367,7 +368,7 @@ class _CourierRequestScreenState extends State<CourierRequestScreen> {
                 const SizedBox(height: 14),
                 Row(
                   children: [
-                    Expanded(child: Field(breed, 'نژاد')),
+                    Expanded(child: Field(breed, 'نژاد', maxLength: 100)),
                     const SizedBox(width: 10),
                     Expanded(child: Field(age, 'سن', hint: 'مثلا ۳ سال')),
                   ],
@@ -398,6 +399,7 @@ class _CourierRequestScreenState extends State<CourierRequestScreen> {
                 const SizedBox(height: 10),
                 TextField(
                   controller: history,
+                  inputFormatters: [LengthLimitingTextInputFormatter(3000)],
                   maxLines: 5,
                   minLines: 3,
                   onChanged: (_) {

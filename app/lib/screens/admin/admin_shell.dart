@@ -37,8 +37,12 @@ class _AdminShellState extends State<AdminShell> {
       if ((parts.first == 'order' || parts.first == 'result') && ref.isNotEmpty) {
         Navigator.push(context, MaterialPageRoute(builder: (_) => OrderDetailScreen(orderId: ref)));
       } else if (parts.first == 'chat' && ref.isNotEmpty) {
-        final c = await Api.pb.collection('conversations').getOne(ref);
-        if (mounted) Navigator.push(context, MaterialPageRoute(builder: (_) => ChatScreen(clinicId: c.getStringValue('clinic'))));
+        try {
+          final c = await Api.pb.collection('conversations').getOne(ref);
+          if (mounted) Navigator.push(context, MaterialPageRoute(builder: (_) => ChatScreen(clinicId: c.getStringValue('clinic'))));
+        } catch (e) {
+          if (mounted) toast(context, Api.error(e), error: true);
+        }
       }
     });
   }
