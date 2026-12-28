@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ورود و ثبت‌نام | ملوپت</title>
+<meta name="description" content="ملوپت، آزمایشگاه تشخیص دامپزشکی در تهران؛ ویژه‌ی کلینیک‌ها و بیمارستان‌های دامپزشکی همکار">
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav><div>
+<a href="/"><b>ملوپت</b></a>
+<a href="/#services">خدمات</a>
+<a href="/#join">همکاری</a>
+<a href="/#faq">پرسش‌ها</a>
+<a href="/#contact">تماس با ما</a>
+<a class="btn" href="/account.html">ورود / ثبت‌نام</a>
+</div></nav>
+<main>
+<section>
+<h1>حساب مراکز همکار</h1>
+<div class="tabs" role="tablist" id="tabs">
+<button type="button" data-tab="login">ورود</button>
+<button type="button" data-tab="signup">ثبت‌نام</button>
+<button type="button" data-tab="reset">فراموشی رمز</button>
+</div>
+<form id="login">
+<label>شماره‌ی موبایل<input name="mobile" inputmode="numeric" autocomplete="username" placeholder="09xxxxxxxxx" required></label>
+<label>رمز عبور<input name="password" type="password" autocomplete="current-password" required></label>
+<button class="btn">ورود</button>
+</form>
+<form id="code" hidden>
+<label>شماره‌ی موبایل<input name="mobile" inputmode="numeric" autocomplete="tel" placeholder="09xxxxxxxxx" required></label>
+<button class="btn">دریافت کد تأیید پیامکی</button>
+</form>
+<form id="verify" hidden>
+<label>کد تأیید پنج‌رقمی<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="5" required></label>
+<button class="btn">تأیید کد</button>
+</form>
+<form id="signup" hidden>
+<label>نام کلینیک یا بیمارستان<input name="clinic_name" maxlength="200" required></label>
+<label>نوع مرکز<select name="clinic_type"><option value="clinic">کلینیک</option><option value="hospital">بیمارستان</option><option value="petshop">پت‌شاپ</option><option value="other">سایر</option></select></label>
+<label>نام دکتر مسئول<input name="doctor_name" maxlength="200" required></label>
+<label>تلفن مرکز<input name="phone" inputmode="tel" maxlength="50" required></label>
+<label>شهر<input name="city" maxlength="100" required></label>
+<label>نشانی<textarea name="address" rows="2" maxlength="1000" required></textarea></label>
+<label>رمز عبور (حداقل ۸ کاراکتر)<input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="70" required></label>
+<label>تکرار رمز عبور<input name="passwordConfirm" type="password" autocomplete="new-password" required></label>
+<button class="btn">ساخت حساب</button>
+</form>
+<form id="newpass" hidden>
+<label>رمز عبور تازه (حداقل ۸ کاراکتر)<input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="70" required></label>
+<label>تکرار رمز عبور<input name="passwordConfirm" type="password" autocomplete="new-password" required></label>
+<button class="btn">تغییر رمز</button>
+</form>
+<div id="done" hidden>
+<h2 id="hello"></h2>
+<p id="status"></p>
+<p>ثبت سفارش، پیگیری جواب و گفتگو با آزمایشگاه در اپلیکیشن ملوپت انجام می‌شود.</p>
+<button type="button" class="btn" id="logout">خروج</button>
+</div>
+<p id="msg" role="status"></p>
+</section>
+</main>
+<footer>
+<p>آزمایشگاه تشخیص دامپزشکی ملوپت · تهران، گیشا، نبش ۲۹ (کارگری)، پلاک ۳۳۴، واحد ۳<br>
+تلفن: <a href="tel:+989212304378" dir="ltr">۰۹۲۱۲۳۰۴۳۷۸</a> · ساعت کاری: ۱۲ ظهر تا ۱۰ شب<br>
+<a href="/#terms">قوانین استفاده</a> · <a href="/#privacy">حریم خصوصی</a> · melopetia.ir</p>
+</footer>
+<script src="account.js"></script>
+</body>
+</html>
