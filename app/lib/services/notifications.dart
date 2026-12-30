@@ -55,7 +55,7 @@ class Notifications {
       channelDescription: 'جواب آزمایش، وضعیت پیک، پیام‌ها و تخفیف‌ها',
       importance: Importance.high,
       priority: Priority.high,
-      color: Color(0xFFD9668F),
+      color: Color(0xFFEA6C97),
     ),
   );
 

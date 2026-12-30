@@ -4,10 +4,10 @@ import 'package:flutter/material.dart';
 /// (opposite on the colour wheel), lavender as an analogous accent and a deep
 /// plum for text/dark surfaces so everything keeps WCAG-friendly contrast.
 class MP {
-  static const pink = Color(0xFFF4A6C0); // brand pastel pink
-  static const pinkSoft = Color(0xFFFCE4EC);
-  static const pinkDeep = Color(0xFFD9668F); // decorative: gradients, glows, fills
-  static const pinkText = Color(0xFFA32F5E); // accent for TEXT/icons on light surfaces (>= 4.5:1)
+  static const pink = Color(0xFFFC99BB); // brand pink, taken from the logo
+  static const pinkSoft = Color(0xFFFFE6EF);
+  static const pinkDeep = Color(0xFFEA6C97); // decorative: gradients, glows, fills
+  static const pinkText = Color(0xFFAF2A5E); // accent for TEXT/icons on light surfaces (>= 4.5:1)
   static const mint = Color(0xFF8FD8C8); // complementary
   static const mintDeep = Color(0xFF2E9C86);
   static const lavender = Color(0xFFC7B5F2); // analogous accent
@@ -29,7 +29,7 @@ class MP {
   static const brandGradient = LinearGradient(
     begin: Alignment.topRight,
     end: Alignment.bottomLeft,
-    colors: [Color(0xFFF9B8CF), Color(0xFFE79AC0), Color(0xFFC7B5F2)],
+    colors: [Color(0xFFFEB6CF), Color(0xFFFC99BB), Color(0xFFC7B5F2)],
   );
 }
 

@@ -1,78 +1,44 @@
-"""Generates the placeholder Melopet logo + Android launcher / notification icons.
+"""Builds every Melopet logo asset from the brand artwork (requires Pillow).
 
-When the real logo is ready, drop a 1024x1024 PNG at assets/images/logo.png and run
-    python3 tool/make_icons.py --from assets/images/logo.png
-(requires Pillow). Without --from it draws the placeholder (paw in a drop).
+    python3 tool/make_icons.py --from /path/to/logo.png   # artwork: pink on a near-white background
+    python3 tool/make_icons.py                            # rebuild icons from assets/images/logo.png
 """
 import argparse
-import math
 import os
 
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RES = os.path.join(ROOT, "android", "app", "src", "main", "res")
+LOGO = os.path.join(ROOT, "assets", "images", "logo.png")
 
-PINK = (249, 184, 207)
-PINK2 = (231, 154, 192)
-LAV = (199, 181, 242)
-DEEP = (217, 102, 143)
+PINK = (252, 153, 187)  # the logo's own pink (#FC99BB)
 
 
-def gradient(size):
-    img = Image.new("RGB", (size, size))
-    px = img.load()
-    for y in range(size):
-        for x in range(size):
-            t = (x + (size - y)) / (2 * size)  # top-right → bottom-left
-            if t < 0.5:
-                a, b, k = PINK, PINK2, t / 0.5
-            else:
-                a, b, k = PINK2, LAV, (t - 0.5) / 0.5
-            px[x, y] = tuple(int(a[i] + (b[i] - a[i]) * k) for i in range(3))
-    return img
+def cut_out(path):
+    """Removes the near-white background and trims to the artwork."""
+    src = Image.open(path).convert("RGB")
+    bg_g = src.getpixel((4, 4))[1]
+    # pink differs from the background mostly in green, so green gives the coverage
+    lut = []
+    for g in range(256):
+        a = (bg_g - g) / (bg_g - PINK[1])
+        lut.append(0 if a < 0.08 else 255 if a > 0.92 else round(a * 255))
+    alpha = src.getchannel("G").point(lut)
+    out = Image.new("RGBA", src.size, PINK + (0,))
+    out.putalpha(alpha)
+    return out.crop(alpha.getbbox())
 
 
-def draw_mark(d, w, drop_color, paw_color, ox=0, oy=0):
-    # drop
-    cx = ox + w * 0.5
-    pts = []
-    for i in range(0, 361, 3):
-        a = math.radians(i)
-        r = w * 0.28
-        x = cx + r * math.cos(a)
-        y = oy + w * 0.6 + r * math.sin(a)
-        pts.append((x, y))
-    d.polygon(pts, fill=drop_color)
-    d.polygon([(cx, oy + w * 0.12), (cx - w * 0.25, oy + w * 0.5), (cx + w * 0.25, oy + w * 0.5)], fill=drop_color)
-    # paw
-    if paw_color is not None:
-        d.ellipse([cx - w * 0.1, oy + w * 0.6, cx + w * 0.1, oy + w * 0.76], fill=paw_color)
-        for a in (-0.9, -0.3, 0.3, 0.9):
-            px = cx + math.sin(a) * w * 0.15
-            py = oy + w * 0.61 - math.cos(a) * w * 0.13
-            r = w * 0.045
-            d.ellipse([px - r, py - r, px + r, py + r], fill=paw_color)
-
-
-def placeholder(size=1024):
-    bg = gradient(size)
-    mask = Image.new("L", (size, size), 0)
-    ImageDraw.Draw(mask).rounded_rectangle([0, 0, size - 1, size - 1], radius=int(size * 0.3), fill=255)
-    out = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    out.paste(bg, (0, 0), mask)
-    d = ImageDraw.Draw(out)
-    draw_mark(d, size, (255, 255, 255, 245), DEEP + (255,))
-    return out
-
-
-def notification_icon(size):
-    # white silhouette on transparent (Android status bar icons must be monochrome)
-    img = Image.new("RGBA", (size * 4, size * 4), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    w = size * 4
-    draw_mark(d, w, (255, 255, 255, 255), (0, 0, 0, 0))
-    return img.resize((size, size), Image.LANCZOS)
+def fit(logo, size, share, background=None, radius=0.0):
+    """Centres the logo on a square canvas, taking `share` of its width."""
+    canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    if background:
+        ImageDraw.Draw(canvas).rounded_rectangle([0, 0, size - 1, size - 1], radius=int(size * radius), fill=background)
+    k = size * share / max(logo.size)
+    mark = logo.resize((max(1, round(logo.width * k)), max(1, round(logo.height * k))), Image.LANCZOS)
+    canvas.alpha_composite(mark, ((size - mark.width) // 2, (size - mark.height) // 2))
+    return canvas
 
 
 def main():
@@ -80,23 +46,31 @@ def main():
     ap.add_argument("--from", dest="src")
     args = ap.parse_args()
 
-    logo = Image.open(args.src).convert("RGBA") if args.src else placeholder()
-    os.makedirs(os.path.join(ROOT, "assets", "images"), exist_ok=True)
-    if not args.src:
-        logo.save(os.path.join(ROOT, "assets", "images", "logo.png"))
+    if args.src:
+        logo = cut_out(args.src)
+        logo.save(LOGO, optimize=True)
+        logo.save(os.path.join(ROOT, "..", "backend", "site", "logo.png"), optimize=True)
+    else:
+        logo = Image.open(LOGO).convert("RGBA")
+    white = (255, 255, 255, 255)
 
     for folder, px in {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}.items():
-        logo.resize((px, px), Image.LANCZOS).save(os.path.join(RES, f"mipmap-{folder}", "ic_launcher.png"))
+        fit(logo, px, 0.88, white, 0.22).save(os.path.join(RES, f"mipmap-{folder}", "ic_launcher.png"))
+    # Android status bar icons must be a white silhouette on transparent
+    silhouette = Image.new("RGBA", logo.size, (255, 255, 255, 0))
+    silhouette.putalpha(logo.getchannel("A"))
     for folder, px in {"mdpi": 24, "hdpi": 36, "xhdpi": 48, "xxhdpi": 72, "xxxhdpi": 96}.items():
         path = os.path.join(RES, f"drawable-{folder}")
         os.makedirs(path, exist_ok=True)
-        notification_icon(px).save(os.path.join(path, "ic_stat_melopet.png"))
+        fit(silhouette, px, 1.0).save(os.path.join(path, "ic_stat_melopet.png"))
 
     web = os.path.join(ROOT, "web")
     if os.path.isdir(web):
-        logo.resize((32, 32), Image.LANCZOS).save(os.path.join(web, "favicon.png"))
-        for n, px in {"Icon-192.png": 192, "Icon-512.png": 512, "Icon-maskable-192.png": 192, "Icon-maskable-512.png": 512}.items():
-            logo.resize((px, px), Image.LANCZOS).save(os.path.join(web, "icons", n))
+        fit(logo, 64, 0.96, white, 0.2).save(os.path.join(web, "favicon.png"))
+        for px in (192, 512):
+            fit(logo, px, 0.88, white, 0.22).save(os.path.join(web, "icons", f"Icon-{px}.png"))
+            fit(logo, px, 0.68, white).save(os.path.join(web, "icons", f"Icon-maskable-{px}.png"))
+    fit(logo, 180, 0.88, white).save(os.path.join(ROOT, "..", "backend", "site", "icon.png"))
     print("icons generated")
 
 
